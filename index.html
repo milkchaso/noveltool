@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ノベルメーカー</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="ノベルメーカー">
+<meta name="theme-color" content="#241f30"><meta name="robots" content="noindex,nofollow">
+<style>
+body{font-family:sans-serif;margin:0;background:#17141c;color:#eee}
+header{background:#241f30;padding:10px 16px;display:flex;gap:12px;align-items:center}
+header h1{font-size:17px;margin:0;flex:1}
+button{background:#7c4dbd;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+button.sub{background:#3a3348} button.stop{background:#a33} button:disabled{opacity:.5}
+main{display:flex;gap:0;align-items:flex-start}
+#list{width:230px;padding:12px;border-right:1px solid #333;min-height:90vh}
+#list .w{padding:8px;border-radius:8px;cursor:pointer;margin-bottom:6px;background:#221d2e}
+#list .w.on{background:#4a3572}
+#edit{flex:1;padding:14px;max-width:900px}
+label{display:block;font-size:12px;color:#bbb;margin-top:10px}
+input,textarea,select{width:100%;background:#221d2e;color:#eee;border:1px solid #443c55;border-radius:6px;padding:7px;box-sizing:border-box;font-family:inherit}
+textarea{height:56px}
+textarea.body{height:60vh;line-height:1.8}
+.ch{background:#201b2b;border-radius:10px;padding:12px;margin-top:12px;line-height:1.8}
+.ch .txt{white-space:normal}
+/* リーダー */
+.rd{max-width:40em;margin:12px auto 0;padding:22px 22px 14px;font-family:var(--rfont);font-size:var(--rsize);line-height:var(--rlh);background:#1d1927}
+.rd .txt p{margin:0 0 1.1em;letter-spacing:.02em}
+.rdhead{border-bottom:1px solid #3a3348;padding-bottom:10px;margin-bottom:12px}
+.rdno{font-size:13px;color:#c9a7e8;letter-spacing:.1em}
+.rd h2{font-size:1.25em;margin:4px 0 6px;line-height:1.5}
+.rdmeta{font-size:12px;color:#aaa;font-family:sans-serif}.rdmeta b{color:#e7b}
+.sum{font-size:13px;color:#aaa;margin:0 0 14px;font-family:sans-serif;line-height:1.7}
+.sum summary{cursor:pointer;color:#c9a7e8;width:max-content}
+.chtools{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #3a3348;padding-top:12px;margin-top:8px;font-family:sans-serif}
+.chnav{display:flex;gap:6px;align-items:center;max-width:40em;margin:12px auto 0}
+.chnav select{flex:1;min-width:0}
+.chnav.bottom{justify-content:space-between;margin:14px auto 30px}
+.chnav button{white-space:nowrap}
+button.icon{padding:7px 10px;flex:none}
+button.on{background:#7c4dbd}
+.rpbox{display:none;max-width:40em;margin:8px auto 0;padding:10px;background:#241f30;border-radius:10px;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+.rpbox.open{display:flex}.rpbox span{color:#aaa;margin-left:6px}
+/* 集中モード：本文だけ */
+body.focus header,body.focus #list,body.focus #edit>.bar,body.focus #edit>small,body.focus #edit>.stage,body.focus .tabs,body.focus .who,body.focus .acts{display:none!important}
+body.focus .rd{background:none;padding-left:12px;padding-right:12px}
+.ch h3{margin:0 0 6px}
+.ch .sum{font-size:12px;color:#aaa;margin:4px 0 8px}
+.ch.live{border:1px solid #7c4dbd}
+.bar{height:10px;background:#332b45;border-radius:5px;overflow:hidden}
+.bar>i{display:block;height:100%;background:#c77dbb}
+.stage{margin-top:6px;font-size:13px;color:#e7b}
+.stage small{color:#bbb}
+.tpl{display:flex;gap:6px;margin-top:4px}.tpl select{flex:1;font-size:12px;padding:4px;color:#ccc}
+button.mini{padding:4px 10px;font-size:12px;white-space:nowrap}
+.tabs{display:flex;gap:4px;margin:12px 0 4px;position:sticky;top:0;z-index:5;background:#17141c;padding:6px 0;overflow-x:auto}
+.tabs button{flex:1;background:#2a2438;white-space:nowrap;padding:9px 10px;border-radius:8px 8px 0 0}
+.tabs button.on{background:#7c4dbd}
+.who{font-size:12px;color:#aaa;margin-top:8px}.hint{color:#aaa;font-size:14px;line-height:1.7}
+.acts{margin-top:14px}
+.row{display:flex;gap:10px}.row>div{flex:1}
+#prog{display:none;margin-top:10px;color:#e7b}
+@media(max-width:760px){
+ header{padding:8px 10px;flex-wrap:wrap;gap:6px}header h1{font-size:15px}
+ main{flex-direction:column;align-items:stretch}
+ #list{width:auto;min-height:0;border-right:0;border-bottom:1px solid #333;padding:8px;display:flex;gap:8px;align-items:stretch;overflow-x:auto}
+ #list>button{flex:none}#works{display:flex;gap:8px;margin-top:0!important}#list .w{flex:none;width:150px;margin:0;font-size:13px}
+ #edit{padding:10px;width:auto;max-width:none;min-width:0;box-sizing:border-box}
+ .tabs{margin:12px -10px 4px;padding:6px 10px}
+ input,textarea,select{font-size:16px}  /* iPhoneで入力時に勝手にズームしない */
+ .row{flex-direction:column;gap:0}
+ .ch{padding:12px 10px}
+ .rd{padding:16px 12px 12px;border-radius:0;margin-left:-10px;margin-right:-10px}
+ .chnav{flex-wrap:wrap}.chnav select{order:-1;flex-basis:100%}
+ .chnav:not(.bottom)>button:not(.icon){flex:1}
+ button{padding:10px 14px;margin:2px 0}
+ .tabs button{padding:9px 6px;font-size:13px;margin:0}
+ textarea.body{height:70vh}
+}
+dialog{background:#241f30;color:#eee;border:1px solid #554;border-radius:12px;width:min(560px,92vw)}
+</style></head><body>
+<header><h1>肥満化ノベルメーカー</h1><span id="bal" style="font-size:13px;color:#e7b"></span>
+<button class="sub" onclick="$('bk').showModal()">バックアップ</button><button class="sub" onclick="openCfg()">API設定</button></header>
+<main>
+<div id="list"><button onclick="newWork()">＋ 新規作品</button><div id="works" style="margin-top:10px"></div></div>
+<div id="edit"><p>上の一覧から作品を選ぶか、新規作成してください。</p></div>
+</main>
+<dialog id="cfg"><h3>API設定</h3>
+<label>接続先URL（Venice / ローカルLLMのOpenAI互換）</label><input id="c_base">
+<label>モデル</label><select id="c_model"></select>
+<label>モデル名を直接入力（上のリストに無い場合）</label><input id="c_model_custom">
+<label>APIキー（このスマホのブラウザの中にだけ保存。どこにも送らずVeniceに直接つなぐ）</label><input id="c_key" type="password">
+<label>1回の出力トークンの上限（字数から自動計算した値がこれを超えるときだけ効く）</label><input id="c_max" type="number">
+<p><button onclick="saveCfg()">保存</button> <button class="sub" onclick="document.getElementById('cfg').close()">閉じる</button></p>
+</dialog>
+<dialog id="bk"><h3>バックアップ</h3>
+<p style="font-size:13px;line-height:1.7">作品はこのブラウザの中にだけ保存されています。Safariの履歴やサイトデータを消すと消えるので、ときどき書き出してね。<br>
+PC版の <code>data/works.json</code> も読み込めます（作品が追加されます）。</p>
+<p><button onclick="NM.backup()">書き出す（.json）</button></p>
+<label>読み込む</label><input type="file" id="bkfile" accept=".json,application/json" onchange="restoreBk(this)">
+<p><button class="sub" onclick="$('bk').close()">閉じる</button></p>
+</dialog>
+<script>
+// 肥満化ノベルメーカー スマホ版：PC版のサーバー（app.py）の代わりに、ブラウザの中で動く裏側。
+// 画面側の fetch('/api/...') をここで受けて、localStorage に保存し、Venice へ直接つなぐ。
+// app.py のロジックを移植したもの。プロンプトや体型の段階を変えたら両方そろえること。
+(function () {
+'use strict';
+
+const DEFAULT_CONFIG = {base_url: 'https://api.venice.ai/api/v1', api_key: '', model: 'deepseek-v4-1-flash-1017-uncensored', max_tokens: 8192};
+const MODELS = [
+  ['deepseek-v4-1-flash-1017-uncensored', 'DeepSeek V4.1 Flash 1017 Uncensored (Venice既定・文脈1M)'],
+  ['venice-uncensored-1-2', 'Venice Uncensored 1.2 (RP向け・最大8K出力)'],
+  ['glm-5-3-flash-uncensored', 'GLM 5.3 Flash Uncensored (高性能・文脈1M)'],
+  ['qwen-3-6-plus', 'Qwen 3.6 Plus Uncensored (文脈1M)'],
+  ['venice-uncensored-role-play', 'Venice Role Play Uncensored (最大4K出力)'],
+];
+const DEFAULT_CHARS = 3000, TOKENS_PER_CHAR = 1.5, TOKEN_MARGIN = 800, MAX_CONTINUE = 2, MAX_RECONNECT = 3;
+
+// ---------------------------------------------------------------- 保存（この端末のブラウザの中だけ）
+const KEY = {works: 'nm_works', config: 'nm_config', tpl: 'nm_templates'};
+function loadJson(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function saveJson(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); }
+  catch (e) { throw new Error('保存できませんでした（ブラウザの保存容量がいっぱいかも）。バックアップを書き出して古い作品を消してね'); }
+}
+const getConfig = () => Object.assign({}, DEFAULT_CONFIG, loadJson(KEY.config, {}));
+const getWorks = () => loadJson(KEY.works, []);
+const saveWorks = w => saveJson(KEY.works, w);
+function findWork(works, id) { const w = works.find(x => x.id === id); if (!w) throw new Error('作品が見つかりません'); return w; }
+
+// ---------------------------------------------------------------- 体型の段階
+const STAGES = [
+  [18.5, '細身', '体は軽く、お腹は平ら。服はどれもゆったりしている。'],
+  [22.0, '標準', '健康的な体つき。食べすぎた日だけ下腹が少しぽこっと出る。'],
+  [25.0, 'ふっくら', '頬と下腹に丸みが出てくる。ジーンズやスカートのウエストが少しきつく、座るとお腹に小さな段ができる。'],
+  [28.0, 'ぽっちゃり', 'お腹がはっきり前に出て、二の腕や太ももが柔らかく揺れる。服のサイズが一つ上がり、階段で少し息が上がる。'],
+  [32.0, '太め', 'お腹が段になり、座るとウエストの上に乗る。太ももが擦れ合い、歩くと全身が揺れる。ボタンが弾けそうで、かがむと苦しい。'],
+  [37.0, '肥満', 'お腹が垂れ始め、座ると太ももに乗る。顎が二重になる。少し歩くだけで汗ばんで息が切れ、普通の店の服はほとんど入らない。椅子がきしむ。'],
+  [45.0, '重度の肥満', 'お腹が膝のほうへ垂れ、立ち上がるにも勢いが要る。腕を体の横にぴったりつけられない。足元が見えず、靴下や靴を履くのが一苦労。狭い所は通れない。'],
+  [null, '超肥満', '体じゅうが脂肪で埋まり、歩けるのはよちよちと短い距離だけ。座るとお腹と太ももが座面からあふれる。着られるのは特注かゆったりしたワンピースだけで、息をするだけで肉が揺れる。'],
+];
+const hOf = cm => Math.max(Number(cm) || 0, 100) / 100;
+const bmiOf = (w, cm) => Number(w) / (hOf(cm) ** 2);
+function stageIndex(bmi) { for (let i = 0; i < STAGES.length; i++) if (STAGES[i][0] === null || bmi < STAGES[i][0]) return i; return STAGES.length - 1; }
+const round1 = x => Math.round(x * 10) / 10;
+function stageInfo(weight, cm) {
+  const bmi = bmiOf(weight, cm), i = stageIndex(bmi), [limit, name, desc] = STAGES[i], h = hOf(cm);
+  const info = {bmi: round1(bmi), index: i, name, desc, next_name: null, next_weight: null};
+  if (limit !== null) { info.next_name = STAGES[i + 1][1]; info.next_weight = Math.ceil(limit * h * h * 10 + 1e-9) / 10; }
+  return info;
+}
+const currentWeight = w => (w.chapters && w.chapters.length) ? w.chapters[w.chapters.length - 1].endWeight : Number(w.settings.initialWeight);
+
+// ---------------------------------------------------------------- プロンプト
+const ERO_TEXT = {
+  0: '性描写なし。食事と体型変化の描写中心。',
+  1: '軽い色気のある描写まで。キスや抱擁程度。',
+  2: '中程度の性描写あり。直接的な表現は控えめに。',
+  3: '濃いめの性描写あり。喘ぎや身体反応も書く。',
+  4: 'かなり濃い性描写。喘ぎ声（おほ声含む指定があれば反映）、身体の感触や反応を詳しく。',
+  5: '最大濃度。露骨な性描写と喘ぎを遠慮なく書く（全員成人の範囲で）。',
+};
+const SENSUAL_GUIDE = [
+  [0, '比喩や説明で済ませず、触れた感触・温度・匂い・音・重みなど五感の具体で描く。'],
+  [0, '太っていく体そのものを官能の中心に置く：指が沈む柔らかさ、歩くたびの揺れ、肉と肉が触れ合う感触、服の締め付けとそこから解放される感覚。'],
+  [0, '食べる場面も官能的に：口いっぱいに頬張る感覚、満腹で張りつめていくお腹、苦しさと幸福感が入り混じる感覚。'],
+  [1, 'ヒロインの羞恥・戸惑い・快感の揺れ動きを、体の反応（火照り、息づかい、震え、漏れる声）と一緒に描く。'],
+  [2, '視線や指先、息づかいで少しずつ距離を縮め、焦らして緊張を高めてから行為へ進む。'],
+  [3, '性的な場面は一本調子にしない。前戯→挿入→体位を変える→激しくなる→絶頂→余韻、と段階を踏み、場面ごとに速さと強さを変える（ゆっくり焦らす時間と、激しく突かれる時間を交互に）。'],
+  [3, '文章に緩急をつける。静かな場面は少し長めの文で感覚をじっくり、激しい場面は短い文・途切れる台詞・擬音を畳みかける。'],
+  [3, '感じ方を描き分ける：どこを・どう触られ・どう突かれて・どこがどう感じるのかを毎回具体的に。羞恥→戸惑い→快感に負けていく→理性が溶ける、と心も段階的に崩していく。'],
+  [4, '太った体ならではの快感を混ぜる：重みで深く入る、揺れるお腹を掴まれる、肉と肉がぶつかる音、汗ばんで張りつく肌、満腹のお腹を押されながら突かれる苦しさと快感。'],
+  [3, '性的な場面は省略や暗転でごまかさず、一つの山場として時間をかけて描く。行為の流れ・体の反応・声・心の動きを交互に重ねる。'],
+  [3, '喘ぎや甘い言葉、恥ずかしがる声などの台詞を効果的に挟む。'],
+  [4, '直接的な語彙や擬音も遠慮なく使い、体の部位や感触を具体的に書く。'],
+  [5, '露骨さを抑えず、事後の余韻（体の重さ、満たされた感覚、まどろみ）まで書き切る。'],
+];
+function sensualBlock(level) {
+  const lines = SENSUAL_GUIDE.filter(([lv]) => level >= lv).map(([, t]) => '・' + t);
+  lines.push(level === 0 ? '・性的な行為の描写はしない。' : `・官能的にじっくり描く場面を、話の中に少なくとも${level < 3 ? 1 : 2}つ作る。`);
+  return lines.join('\n');
+}
+const POSITIONS = [["正常位", "ヒロインが仰向けで脚を開き、相手が上から覆いかぶさって挿入する。顔を見合わせ、のしかかる重みと、突かれるたびに波打つお腹や胸を描ける"], ["騎乗位", "相手が仰向けに寝て、ヒロインがその上にまたがり、自分で腰を上下・前後に振る。自分の体重で奥まで深く入る感覚、揺れて弾むお腹や胸、肉が相手の体に打ちつけられる音、重さへの恥じらいを描ける"], ["後背位（バック）", "ヒロインが四つん這いになり、相手が後ろから腰をつかんで挿入する。突かれるたびに揺れるお尻と垂れ下がるお腹、顔が見えない分だけ大きくなる声を描ける"], ["対面座位", "座った相手の膝の上にヒロインが向かい合ってまたがり、抱き合ったまま挿入する。密着する肉と肉、キスしながら揺さぶられる感覚を描ける"], ["背面騎乗位", "仰向けの相手の上に、ヒロインが背中を向けてまたがり腰を振る。相手から見える背中やお尻の肉の揺れ、見られている羞恥を描ける"], ["寝バック", "うつ伏せに寝たヒロインに、相手が後ろから覆いかぶさって挿入する。ベッドに押しつぶされるお腹、逃げ場のない深さを描ける"], ["立ちバック", "ヒロインが壁や台に手をついて立ち、相手が後ろから挿入する。膝が震えて立っていられなくなる感覚、ぶつかる音を描ける"], ["側位", "二人とも横向きに寝て、相手が後ろから抱きしめるように挿入する。お腹を後ろから抱えて撫でながらの、ゆっくりした交わりを描ける"]];
+const FOREPLAY = ["膨らんだお腹を揉み、撫で、顔をうずめる愛撫", "胸を揉みしだき、乳首を指と舌で責める", "相手がヒロインの脚の間に顔をうずめて舐める（クンニ）", "ヒロインが相手のものを口で奉仕する（フェラ）", "食べさせながら、指で中をかき回す", "全身にキスし、首筋・脇腹・太ももの内側を舐めていく", "鏡の前で、太った体を見せつけながら触る", "きつい服を一枚ずつ脱がせ、締め付けの跡を指でなぞる"];
+const OHO_TEXT = "あり：快感が限界を越えたときに漏れる、品のない低く濁った喘ぎ声（例：「おっ♡　おほっ♡」「んお゛っ♡」「お゛ほぉ…っ♡」「ほぉ゛っ、おく、おくぅ゛っ♡」）。濁点・♡・伸ばし棒・小さい「っ」で崩れた声にする。最初は甘い喘ぎ（「あっ」「んっ」）から始め、奥を突かれる・体位が変わる・絶頂が近づくにつれて濁ったおほ声に崩れていく。性的な場面の中で何度も（少なくとも5回以上）、山場ほど多く・長く使う。";
+const OHO_NO_TEXT = "なし：喘ぎ声は甘い声（「あっ」「んっ」など）にとどめる。";
+function playBlock(level, no) {
+  if (level < 3) return '（この話では本番は書かない）';
+  const n = POSITIONS.length;
+  const a = POSITIONS[(no - 1) % n];
+  let c = POSITIONS[(no * 3 + 2) % n];
+  if (a === c) c = POSITIONS[no % n];
+  const f = FOREPLAY[(no * 5 + 1) % FOREPLAY.length];
+  return `前戯は「${f}」。体位は「${a[0]}」から始めて、途中で「${c[0]}」に変えて絶頂まで。\n` +
+    `・${a[0]}＝${a[1]}\n・${c[0]}＝${c[1]}\n` +
+    '体位の名前だけで済ませず、どちらが上か・どんな姿勢か・どう動くかを本文で具体的に描く。' +
+    '【官能の味付け】に指定があれば、そちらを優先して組み合わせる。';
+}
+function eroMust(level) { return level >= 3 ? '相手との性行為（本番）の場面を必ず1回入れること。話の後半の山場として、触れ合いの始まりから絶頂、事後まで途中で切らずに書く。キスや前戯・寸止めだけで終わらせたり、暗転・場面転換・翌朝への飛ばしで省略したりしない。本文のおよそ3〜4割をこの場面に充てる。流れの目安：前半＝日常・食事・体重測定、後半＝性行為。' : level === 2 ? '相手との性的な触れ合い（キスや愛撫）の場面を1つ入れること。' : ''; }
+function eroUser(level, partner) { return level >= 3 ? 'この話では相手との性行為の場面を、省略せず最後まで書いてください。' : ''; }
+function charsTarget(s) { let n = parseInt(Number(s.charsTarget || DEFAULT_CHARS)); if (!isFinite(n)) n = DEFAULT_CHARS; return Math.max(500, Math.min(n, 20000)); }
+function tokenBudget(s, cfg) { const want = Math.floor(charsTarget(s) * TOKENS_PER_CHAR) + TOKEN_MARGIN; const cap = parseInt(cfg.max_tokens || DEFAULT_CONFIG.max_tokens); return Math.max(512, Math.min(want, cap)); }
+function bodyBlock(s, cur) {
+  const height = Number(s.height || 158), pace = Number(s.paceKg || 4), now = stageInfo(cur, height);
+  const lines = [`現在 ${cur}kg・BMI ${now.bmi}「${now.name}」の段階：${now.desc}`, 'この段階の体の重さ・動きにくさ・服の窮屈さを、具体的な場面で描くこと。'];
+  if (now.next_weight !== null && cur + pace >= now.next_weight) {
+    const nxt = STAGES[now.index + 1];
+    lines.push(`この話の中で ${now.next_weight}kg を越えると「${nxt[1]}」の段階に入る：${nxt[2]}　越えた場合は、その境目の変化（できていたことができなくなる等）をはっきり描くこと。`);
+  }
+  if (now.index > 0) { const prev = STAGES[now.index - 1]; lines.push(`（参考：ひとつ前の段階は「${prev[1]}」。そこからの変化として描くとよい）`); }
+  return lines.join('\n');
+}
+const v = x => (x === undefined || x === null) ? '' : x;
+function buildMessages(work) {
+  const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1, n = charsTarget(s);
+  const summaries = chapters.map(c => `第${c.no}話 (${c.startWeight}→${c.endWeight}kg): ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
+  const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-1200) : '';
+  const style = (s.narrationStyle || 'heroine') === 'heroine'
+    ? '文体はヒロイン一人称（朗読向け）：地の文はすべてヒロインの「私」による状況説明と独白。台詞は基本ヒロインのものとし、相手の言動はヒロインの語りを通して伝える（相手の直接の台詞は最小限）。体重や体の変化もヒロイン自身が実況・感想として語る。一文を短くし、改行を多めに。読点（、）は打ちすぎない。単語ごとに区切らず、自然な息継ぎの位置だけに打つ。'
+    : '文体は三人称小説形式。地の文と台詞を使い分ける。読点（、）は打ちすぎない。単語ごとに区切らず、自然な息継ぎの位置だけに打つ。';
+  const system = `あなたは成人向け小説の作家です。以下の設定に厳密に従い、第${nextNo}話を書いてください。全員成人です。ヒロインは成人女性として描き、高校・中学などの学校生活や授業、学生服など未成年を連想させる描写はしないこと。
+
+【ヒロイン】${v(s.heroineName)} / ${v(s.age)}歳 / ${v(s.height)}cm / 性格: ${v(s.personality)} / 口調: ${v(s.speechStyle)}
+【相手】${v(s.partner)}
+【体重】開始 ${v(s.initialWeight)}kg → 目標 ${v(s.targetWeight)}kg / 現在 ${cur}kg / 1話の増加ペース最大 +${v(s.paceKg)}kg
+【今の体型】
+${bodyBlock(s, cur)}
+【太らせ方】${v(s.method)}
+【重視部位】${v(s.focusParts)}
+【心境変化】${v(s.mindset)}
+【エロ度】${parseInt(s.eroLevel || 0)}/5：${ERO_TEXT[parseInt(s.eroLevel || 0)] || ''}
+【官能表現の書き方】
+${sensualBlock(parseInt(s.eroLevel || 0))}
+【官能の味付け】${s.sensualNotes || '（おまかせ）'}
+【おほ声】${s.ohoVoice ? OHO_TEXT : OHO_NO_TEXT}
+【今回のプレイ】${playBlock(parseInt(s.eroLevel || 0), nextNo)}
+【シチュエーション】${v(s.situations)}
+【NG（絶対に書かない）】${v(s.ngItems)}
+【文体】${style}
+【必須要素】体重測定の場面と、服がきつくなる描写を入れること。${eroMust(parseInt(s.eroLevel || 0))}
+【長さ】本文は約${n}字（${Math.floor(n * 0.85)}〜${Math.floor(n * 1.15)}字）。短く切り上げず、場面を積み重ねて書き切ること。
+
+【これまでのあらすじ】
+${summaries}
+${lastText ? `【直前話の末尾】${lastText}` : ''}
+
+出力形式を厳守してください。本文の後に区切り線と管理情報を付けます（管理情報は本文に混ぜない）：
+（本文）
+---
+体重: XX.Xkg
+あらすじ: （この話の要約を150字以内で）`;
+  return [{role: 'system', content: system}, {role: 'user', content: `第${nextNo}話を書いてください。現在の体重は${cur}kgです。${eroUser(parseInt(s.eroLevel || 0), s.partner)}`}];
+}
+const CONTINUE_PROMPT = '出力が途中で切れました。直前の文の続きから、前の文章をくり返さずにそのまま書き続けてください。本文を書き終えたら、最後に区切り線と管理情報（体重・あらすじ）を付けてください。';
+
+// ---------------------------------------------------------------- Venice 呼び出し
+function veniceBody(cfg, body) {
+  if (cfg.base_url.includes('venice')) body.venice_parameters = {include_venice_system_prompt: false, disable_thinking: true, strip_thinking_response: true};
+  return body;
+}
+async function apiError(r) {
+  const detail = (await r.text().catch(() => '')).slice(0, 500);
+  const hint = {401: '（APIキーが違うか無効です）', 402: '（Veniceの残高・クレジット不足です）', 404: '（モデル名が見つかりません）', 429: '（混雑・回数制限です。少し待って再試行）'}[r.status] || '';
+  return new Error(`APIエラー ${r.status}${hint}: ${detail}`);
+}
+class ApiError extends Error {}
+// (差分テキスト, finish_reason) を順に返す
+async function* streamLlm(messages, cfg, maxTokens, signal) {
+  let r;
+  try {
+    r = await fetch(cfg.base_url.replace(/\/+$/, '') + '/chat/completions', {
+      method: 'POST', signal,
+      headers: {'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'Authorization': 'Bearer ' + (cfg.api_key || '')},
+      body: JSON.stringify(veniceBody(cfg, {model: cfg.model, messages, max_tokens: maxTokens, temperature: 0.9, stream: true})),
+    });
+  } catch (e) { if (e.name === 'AbortError') throw e; throw new Error('接続できませんでした（ネット接続を確認してね）'); }
+  if (!r.ok) { const e = await apiError(r); throw new ApiError(e.message); }
+  const rd = r.body.getReader(), dec = new TextDecoder();   // stream:true で、バイトの切れ目で文字が壊れないようにする
+  let buf = '';
+  while (true) {
+    const {value, done} = await rd.read();
+    if (done) break;
+    buf += dec.decode(value, {stream: true});
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') return;
+      let obj; try { obj = JSON.parse(data); } catch (e) { continue; }
+      for (const ch of obj.choices || []) yield [((ch.delta || {}).content) || '', ch.finish_reason || null];
+    }
+  }
+}
+async function callLlmOnce(messages, cfg, maxTokens = 300) {
+  const r = await fetch(cfg.base_url.replace(/\/+$/, '') + '/chat/completions', {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (cfg.api_key || '')},
+    body: JSON.stringify(veniceBody(cfg, {model: cfg.model, messages, max_tokens: maxTokens, temperature: 0.2})),
+  });
+  if (!r.ok) throw await apiError(r);
+  const d = await r.json();
+  return d.choices[0].message.content || '';
+}
+
+// ---------------------------------------------------------------- 流れの中の <think> と、末尾の管理情報を隠す
+class ThinkFilter {
+  constructor() { this.buf = ''; this.inside = false; }
+  feed(text) {
+    this.buf += text; const out = [];
+    while (this.buf) {
+      if (this.inside) {
+        const end = this.buf.indexOf('</think>');
+        if (end < 0) { this.buf = this.buf.slice(-8); break; }
+        this.buf = this.buf.slice(end + 8); this.inside = false;
+      } else {
+        const start = this.buf.indexOf('<think>');
+        if (start < 0) {
+          let keep = 0;
+          for (let k = 1; k < Math.min(7, this.buf.length + 1); k++) if ('<think>'.startsWith(this.buf.slice(-k))) keep = k;
+          out.push(this.buf.slice(0, this.buf.length - keep)); this.buf = this.buf.slice(this.buf.length - keep); break;
+        }
+        out.push(this.buf.slice(0, start)); this.buf = this.buf.slice(start + 7); this.inside = true;
+      }
+    }
+    return out.join('');
+  }
+  flush() { const r = this.inside ? '' : this.buf; this.buf = ''; return r; }
+}
+const SEP_CHARS = new Set('-ー―—─‐ 　\t*＊');
+const META_HEADS = ['体重', 'あらすじ'];
+const META_RE = /^(体重|あらすじ)\s*[:：]/;
+const isSep = t => [...t].every(c => SEP_CHARS.has(c));
+class MetaHider {
+  constructor() { this.line = ''; this.shown = false; this.pending = ''; this.meta = false; }
+  static maybeMeta(s) {
+    const t = s.trim();
+    if (!t || isSep(t)) return true;
+    for (const h of META_HEADS) {
+      if (h.startsWith(t)) return true;
+      if (t.startsWith(h)) { const rest = t.slice(h.length).trimStart(); return rest === '' || '：:'.includes(rest[0]); }
+    }
+    return '（本文）'.startsWith(t);
+  }
+  feed(text) {
+    const out = [];
+    for (const ch of text) {
+      if (this.meta) break;
+      if (ch === '\n') {
+        if (this.shown) out.push('\n');
+        else {
+          const t = this.line.trim();
+          if (META_RE.test(t)) { this.meta = true; break; }
+          if (t === '（本文）') { /* 見出しは捨てる */ }
+          else if (!t || isSep(t)) this.pending += this.line + '\n';
+          else { out.push(this.pending + this.line + '\n'); this.pending = ''; }
+        }
+        this.line = ''; this.shown = false; continue;
+      }
+      if (this.shown) { out.push(ch); continue; }
+      this.line += ch;
+      if (!MetaHider.maybeMeta(this.line)) { out.push(this.pending + this.line); this.pending = ''; this.line = ''; this.shown = true; }
+    }
+    return out.join('');
+  }
+  flush() {
+    if (this.meta || this.shown) return '';
+    const t = this.line.trim();
+    return (t && !META_RE.test(t) && !isSep(t)) ? this.pending + this.line : '';
+  }
+}
+
+// ---------------------------------------------------------------- 化けた文字（�）の修復
+const BROKEN_G = /�+/g, KANJI = '[々一-鿿]';
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+async function repairBroken(text, cfg) {
+  const spots = [...text.matchAll(BROKEN_G)].slice(0, 30);
+  if (!spots.length) return text;
+  const clean = text.replace(BROKEN_G, ''), marked = [], lines = [];
+  let pos = 0;
+  spots.forEach((m, idx) => {
+    const i = idx + 1, start = m.index, end = start + m[0].length, n = Math.max(1, Math.round(m[0].length / 3));
+    marked.push(text.slice(pos, start), `【${i}:${'？'.repeat(n)}】`); pos = end;
+    const nxt = text.slice(end, end + 1), prv = start > 0 ? text.slice(start - 1, start) : '';
+    let cands = [];
+    if (new RegExp('^' + KANJI + '$').test(nxt)) cands.push(...[...clean.matchAll(new RegExp(`(${KANJI}{${n}})${escRe(nxt)}`, 'g'))].map(x => x[1]));
+    if (new RegExp('^' + KANJI + '$').test(prv)) cands.push(...[...clean.matchAll(new RegExp(`${escRe(prv)}(${KANJI}{${n}})`, 'g'))].map(x => x[1]));
+    const cnt = {}; cands.forEach(c => cnt[c] = (cnt[c] || 0) + 1);
+    cands = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 5);
+    lines.push(`${i}: …${text.slice(Math.max(0, start - 15), start)}【？】${text.slice(end, end + 10)}…${cands.length ? '（本文中の候補：' + cands.join('・') + '）' : ''}`);
+  });
+  marked.push(text.slice(pos));
+  const body = marked.join('').replace(BROKEN_G, '〔？〕');
+  const prompt = '次の日本語の小説で、【番号:？】の部分の文字が通信エラーで消えました（？1つが1文字）。'
+    + '文章全体の文脈（同じ語が別の場所に出てくることも多い）から、文として自然で意味の通る文字を推測してください。\n'
+    + '答えは「1: 家」「2: 制」のように、半角数字の番号とコロンのあとに入る文字だけを1行ずつ、説明なしで書いてください。\n\n'
+    + '＝＝＝ 本文 ＝＝＝\n' + body + '\n＝＝＝ 消えた箇所 ＝＝＝\n' + lines.join('\n');
+  const fixes = {};
+  try {
+    const reply = await callLlmOnce([{role: 'user', content: prompt}], cfg);
+    let k = 0;
+    for (const line of reply.split(/\r?\n/)) {
+      const mm = line.match(/^\s*(\d+|番号)?\s*[:：.．]\s*(.+?)\s*$/);
+      if (!mm) continue;
+      k++;
+      const no = mm[1] && /^\d+$/.test(mm[1]) ? parseInt(mm[1]) : k;
+      const ans = mm[2].replace(/^[【】「」"' 　]+|[【】「」"' 　]+$/g, '');
+      if (ans.length > 0 && ans.length <= 4 && !ans.includes('�')) fixes[no] = ans;
+    }
+  } catch (e) { /* 直せなかったら〔？〕 */ }
+  const out = []; pos = 0;
+  spots.forEach((m, idx) => { out.push(text.slice(pos, m.index), fixes[idx + 1] || '〔？〕'); pos = m.index + m[0].length; });
+  out.push(text.slice(pos));
+  return out.join('').replace(BROKEN_G, '〔？〕');
+}
+
+// ---------------------------------------------------------------- 結果の読み取り
+function parseResult(raw, work) {
+  const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work);
+  const pace = Number(s.paceKg ?? 4), target = Number(s.targetWeight ?? cur + pace);
+  let text = raw.trim(), weight = null, summary = '', meta = '';
+  let m = null;
+  for (const mm of raw.matchAll(/\n\s*-{3,}\s*\n/g)) if (/体重\s*[:：]/.test(raw.slice(mm.index + mm[0].length))) m = mm;
+  if (m) { text = raw.slice(0, m.index).trim(); meta = raw.slice(m.index + m[0].length); }
+  else {
+    const mm = raw.match(/\n\s*体重\s*[:：][^\n]*\n?(?:(?!\n\n)[\s\S])*$/);
+    if (mm) { meta = raw.slice(mm.index); text = raw.slice(0, mm.index).trim(); }
+  }
+  if (meta) {
+    const wm = meta.match(/体重\s*[:：]\s*([0-9]+(?:\.[0-9]+)?)/); if (wm) weight = parseFloat(wm[1]);
+    const sm = meta.match(/あらすじ\s*[:：]\s*(.+)/); if (sm) summary = sm[1].trim().slice(0, 200);
+  }
+  text = text.replace(/^\s*（本文）\s*\n/, '');
+  if (weight === null) weight = cur + pace / 2;
+  weight = Math.max(cur, Math.min(weight, cur + pace, target > cur ? target : weight));
+  if (!summary) summary = text.replace(/\s+/g, ' ').slice(0, 150);
+  return {no: chapters.length + 1, text, startWeight: cur, endWeight: round1(weight), summary};
+}
+function relinkWeights(work) {
+  let prev = Number(work.settings.initialWeight);
+  (work.chapters || []).forEach((c, i) => { c.no = i + 1; c.startWeight = prev; prev = c.endWeight; });
+}
+
+// ---------------------------------------------------------------- 生成
+const GENERATING = new Set(), STOP = new Map();   // STOP: 作品id → AbortController
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function whenVisible() { return document.hidden ? new Promise(r => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r(); } }; document.addEventListener('visibilitychange', f); }) : Promise.resolve(); }
+let wakeLock = null;
+async function keepAwake(on) {   // 書いている間は画面を消さない（対応しているブラウザだけ）
+  try {
+    if (on && navigator.wakeLock && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* 使えなくても続ける */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && GENERATING.size) keepAwake(true); });
+
+async function generate(wid, redo, emit) {
+  const works = getWorks(), w = findWork(works, wid), cfg = getConfig();
+  if (cfg.base_url.includes('venice') && !cfg.api_key) throw new ApiError('APIキーが未設定です。右上の「API設定」からVeniceのAPIキーを入れてください。');
+  if (redo && !(w.chapters || []).length) throw new ApiError('作り直す話がありません');
+  const base = redo ? Object.assign({}, w, {chapters: w.chapters.slice(0, -1)}) : w;
+  const messages = buildMessages(base), maxTokens = tokenBudget(w.settings, cfg);
+  const ac = new AbortController(); STOP.set(wid, ac); GENERATING.add(wid); keepAwake(true);
+  let raw = '';
+  const think = new ThinkFilter(), hider = new MetaHider();
+  try {
+    let cont = 0, reconnect = 0, needCont = false;
+    while (true) {
+      const msgs = needCont ? messages.concat([{role: 'assistant', content: raw}, {role: 'user', content: CONTINUE_PROMPT}]) : messages;
+      let finish = null;
+      try {
+        for await (const [delta, fr] of streamLlm(msgs, cfg, maxTokens, ac.signal)) {
+          if (fr) finish = fr;
+          if (!delta) continue;
+          const c = think.feed(delta); raw += c;
+          const shown = hider.feed(c); if (shown) emit({t: 'text', v: shown});
+        }
+      } catch (e) {
+        if (e.name === 'AbortError' || e instanceof ApiError) throw e;
+        // 画面が消えた・電波が切れた：画面が戻ったら、書けたところの続きから書かせる
+        if (!raw.trim() || reconnect >= MAX_RECONNECT) throw e;
+        reconnect++;
+        emit({t: 'info', v: `通信が切れたので、続きから書き直してるよ…（${reconnect}回目）`});
+        await whenVisible(); await sleep(800);
+        needCont = true; continue;
+      }
+      raw += think.flush();
+      if (finish !== 'length' || /体重\s*[:：]\s*[0-9]/.test(raw.split('\n---').pop())) break;
+      if (cont >= MAX_CONTINUE) break;
+      cont++; needCont = true;
+      emit({t: 'info', v: `途中で切れたので続きを書かせています…（${cont}回目）`});
+    }
+    const tail = hider.flush(); if (tail) emit({t: 'text', v: tail});
+    if (!raw.trim()) throw new Error('AIの返事が空でした。別のモデルで試してください。');
+    if (/�/.test(raw)) { emit({t: 'info', v: '化けた文字を直しています…'}); raw = await repairBroken(raw, cfg); }
+    if (ac.signal.aborted) throw new DOMException('stopped', 'AbortError');
+    const ch = parseResult(raw, base);
+    const works2 = getWorks(), w2 = findWork(works2, wid);
+    if (redo) w2.chapters[w2.chapters.length - 1] = ch; else (w2.chapters = w2.chapters || []).push(ch);
+    relinkWeights(w2); saveWorks(works2);
+    emit({t: 'done', chapter: ch});
+  } finally {
+    GENERATING.delete(wid); STOP.delete(wid); if (!GENERATING.size) keepAwake(false);
+  }
+}
+
+// ---------------------------------------------------------------- 残高
+async function getBalance(cfg) {
+  if (!cfg.base_url.includes('venice') || !cfg.api_key) return {usd: null, diem: null};
+  const r = await fetch(cfg.base_url.replace(/\/+$/, '') + '/api_keys/rate_limits', {headers: {'Authorization': 'Bearer ' + cfg.api_key}});
+  if (!r.ok) throw await apiError(r);
+  const d = await r.json(), bal = ((d.data || d).balances) || {};
+  return {usd: bal.USD ?? null, diem: bal.DIEM ?? null};
+}
+
+// ---------------------------------------------------------------- 画面側の fetch('/api/...') を受ける
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), {status, headers: {'Content-Type': 'application/json'}});
+function worksForClient() {
+  return getWorks().map(w => Object.assign(w, {stage: stageInfo(currentWeight(w), Number(w.settings.height || 158)), generating: GENERATING.has(w.id)}));
+}
+async function route(method, path, body, signal) {
+  let m;
+  if (method === 'GET') {
+    if (path === '/api/works') return json(worksForClient());
+    if (path === '/api/config') return json(Object.assign(getConfig(), {models: MODELS}));
+    if (path === '/api/templates') return json(loadJson(KEY.tpl, {}));
+    if (path === '/api/balance') return json(await getBalance(getConfig()));
+  }
+  if (method === 'POST') {
+    if (path === '/api/config') { const c = getConfig(); delete body.models; Object.assign(c, body); saveJson(KEY.config, c); return json({ok: true}); }
+    if (path === '/api/templates') {
+      const field = String(body.field || ''), name = String(body.name || '').trim(), text = String(body.text || '');
+      if (!field || !name) throw new Error('テンプレの名前が空です');
+      const tpl = loadJson(KEY.tpl, {});
+      tpl[field] = (tpl[field] || []).filter(x => x.name !== name).concat([{name, text}]);
+      saveJson(KEY.tpl, tpl); return json(tpl);
+    }
+    if (path === '/api/templates/delete') {
+      const tpl = loadJson(KEY.tpl, {}), field = String(body.field || '');
+      tpl[field] = (tpl[field] || []).filter(x => x.name !== body.name); saveJson(KEY.tpl, tpl); return json(tpl);
+    }
+    if (path === '/api/works') {
+      const works = getWorks(); let w = body;
+      if (!w.id) { w.id = Math.max(0, ...works.map(x => x.id)) + 1; w.chapters = []; delete w.stage; delete w.generating; works.push(w); }
+      else { const old = findWork(works, w.id); old.title = w.title ?? old.title; old.settings = w.settings ?? old.settings; relinkWeights(old); w = old; }
+      saveWorks(works); return json(w);
+    }
+    if ((m = path.match(/^\/api\/works\/(\d+)\/stop$/))) { const ac = STOP.get(+m[1]); if (ac) ac.abort(); return json({ok: true}); }
+    if ((m = path.match(/^\/api\/works\/(\d+)\/generate$/))) {
+      const wid = +m[1];
+      if (GENERATING.has(wid)) return json({error: 'この作品はいま書いている途中だよ'}, 409);
+      // 先に入力チェックだけして、エラーなら普通のJSONで返す
+      try { const w = findWork(getWorks(), wid), c = getConfig();
+        if (c.base_url.includes('venice') && !c.api_key) return json({error: 'APIキーが未設定です。右上の「API設定」からVeniceのAPIキーを入れてください。'}, 400);
+        if (body.redo && !(w.chapters || []).length) return json({error: '作り直す話がありません'}, 400);
+        if (!(Number(w.settings.age) >= 18)) return json({error: 'ヒロインの年齢は18歳以上にしてね'}, 400);
+      } catch (e) { return json({error: e.message}, 400); }
+      const enc = new TextEncoder();
+      const stream = new ReadableStream({
+        start(ctrl) {
+          let closed = false;
+          const emit = o => { if (!closed) ctrl.enqueue(enc.encode(JSON.stringify(o) + '\n')); };
+          if (signal) signal.addEventListener('abort', () => { const ac = STOP.get(wid); if (ac) ac.abort(); });
+          generate(wid, !!body.redo, emit)
+            .catch(e => { if (e.name === 'AbortError') { closed = true; ctrl.error(new DOMException('止めました', 'AbortError')); return; } emit({t: 'error', error: e.message}); })
+            .finally(() => { if (!closed) { closed = true; ctrl.close(); } });
+        },
+      });
+      return new Response(stream, {headers: {'Content-Type': 'application/x-ndjson'}});
+    }
+    if ((m = path.match(/^\/api\/works\/(\d+)\/chapters\/(\d+)$/))) {
+      const works = getWorks(), w = findWork(works, +m[1]), ch = w.chapters.find(c => c.no === +m[2]);
+      if (!ch) throw new Error('話が見つかりません');
+      if ('text' in body) ch.text = String(body.text).trim();
+      if ('summary' in body) ch.summary = String(body.summary).trim().slice(0, 300);
+      if (body.endWeight !== undefined && body.endWeight !== null && body.endWeight !== '') ch.endWeight = round1(Number(body.endWeight));
+      relinkWeights(w); saveWorks(works); return json({ok: true});
+    }
+  }
+  if (method === 'DELETE') {
+    if ((m = path.match(/^\/api\/works\/(\d+)$/))) { saveWorks(getWorks().filter(x => x.id !== +m[1])); return json({ok: true}); }
+    if ((m = path.match(/^\/api\/works\/(\d+)\/chapters\/(\d+)$/))) {
+      const works = getWorks(), w = findWork(works, +m[1]);
+      w.chapters = w.chapters.filter(c => c.no !== +m[2]); relinkWeights(w); saveWorks(works); return json({ok: true});
+    }
+  }
+  return json({error: 'not found'}, 404);
+}
+const realFetch = window.fetch.bind(window);
+window.fetch = async function (input, opts = {}) {
+  const url = typeof input === 'string' ? input : input.url;
+  if (!url.startsWith('/api/')) return realFetch(input, opts);
+  try { return await route((opts.method || 'GET').toUpperCase(), url, opts.body ? JSON.parse(opts.body) : {}, opts.signal); }
+  catch (e) { return json({error: e.message}, 500); }
+};
+
+// ---------------------------------------------------------------- バックアップ（書き出し／読み込み）・テキスト保存
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '_');
+window.NM = {
+  exportChapter(wid, no) {
+    const w = findWork(getWorks(), wid), c = w.chapters.find(x => x.no === no);
+    download(`${safeName(w.title)}_第${no}話.txt`, c.text, 'text/plain;charset=utf-8');
+  },
+  backup() {
+    const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    download(`novel-maker-backup-${stamp}.json`, JSON.stringify({app: 'novel-maker', version: 1, works: getWorks(), templates: loadJson(KEY.tpl, {})}, null, 1), 'application/json');
+  },
+  // PC版の works.json も、このバックアップも読める。同じ作品は上書きせず、新しい作品として足す
+  async restore(file) {
+    const d = JSON.parse(await file.text());
+    const incoming = Array.isArray(d) ? d : (d.works || []);
+    if (!incoming.length || !incoming.every(w => w && w.settings && Array.isArray(w.chapters))) throw new Error('作品のデータが見つからないファイルです');
+    const works = getWorks(); let next = Math.max(0, ...works.map(x => x.id)) + 1;
+    for (const w of incoming) { delete w.stage; delete w.generating; w.id = next++; relinkWeights(w); works.push(w); }
+    saveWorks(works);
+    if (d.templates) { const tpl = loadJson(KEY.tpl, {}); for (const [k, items] of Object.entries(d.templates)) { const names = new Set((tpl[k] || []).map(x => x.name)); tpl[k] = (tpl[k] || []).concat(items.filter(x => !names.has(x.name))); } saveJson(KEY.tpl, tpl); }
+    return incoming.length;
+  },
+};
+// ブラウザに「消さないで」と頼む（iPhoneでホーム画面に追加すると効きやすい）
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+// テスト用
+window.NM._test = {buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
+})();
+
+</script>
+<script>
+let works=[], cur=null, busy=false, editing=null, aborter=null;
+const $=id=>document.getElementById(id);
+async function api(p,m,b){const r=await fetch(p,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});if(r.status===401){location.reload();throw new Error('ログインしてね')}const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);return d}
+let poll=null;
+async function load(){works=await api('/api/works');if(cur){cur=works.find(w=>w.id===cur.id)||null}renderList();if(cur&&!busy)renderEdit();
+ // 裏で書いている作品があれば、できあがるまで5秒ごとに見に行く
+ clearTimeout(poll);if(!busy&&works.some(w=>w.generating))poll=setTimeout(()=>load().then(loadBal),5000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&works.some(w=>w.generating))load()});
+function renderList(){$('works').innerHTML=works.map(w=>`<div class="w ${cur&&cur.id===w.id?'on':''}" onclick="select(${w.id})"><b>${esc(w.title)}</b><br><small>${w.chapters.length}話 / ${curW(w)}kg・${esc(w.stage.name)}${w.generating?' ✍️執筆中':''}</small></div>`).join('')}
+function curW(w){return w.chapters.length?w.chapters[w.chapters.length-1].endWeight:w.settings.initialWeight}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function select(id){if(busy)return;cur=works.find(w=>w.id===id);editing=null;readNo=null;document.body.classList.remove('focus');tab=cur.chapters.length?'story':'chara';renderList();renderEdit()}
+const F=[['title','タイトル','t'],['heroineName','ヒロイン名','t'],['age','年齢','n'],['height','身長cm','n'],['personality','性格','t'],['speechStyle','口調','t'],['partner','相手','t'],['initialWeight','初期体重kg','n'],['targetWeight','目標体重kg','n'],['paceKg','1話の増加ペースkg','n'],['charsTarget','1話の目標字数','n'],['method','太らせ方','a'],['focusParts','重視部位','t'],['mindset','心境変化','a'],['situations','シチュエーション','a'],['sensualNotes','官能の味付け（好きなプレイ・雰囲気）','a'],['ngItems','NG項目','a']];
+const NUMS=['age','height','initialWeight','targetWeight','paceKg','charsTarget'];
+// 定番テンプレ。mode: set=置き換え / add=「、」でつなげて足す
+const TPL={
+ personality:{mode:'set',items:[
+  ['明るい甘えん坊','明るく人懐っこい甘えん坊。褒められるとすぐ調子に乗る。食べることが大好きで、おいしいものを前にすると我慢がきかない。'],
+  ['クールなしっかり者','普段は冷静で几帳面。スタイル維持にも自信があったぶん、崩れていく自分に内心ひどく動揺する。表には出さないよう取り繕う。'],
+  ['恥ずかしがり屋','内気で照れ屋。体の変化を指摘されると真っ赤になってうつむくが、強く拒みきれない。'],
+  ['ツンデレ','素直になれず強がるが、本当は相手に甘やかされるのが嬉しい。「別に太ってないし」と言い張りながら、出されたものは食べてしまう。'],
+  ['おっとり天然','のんびりマイペース。太ってもあまり気にせず「まあいっか」で済ませる。自分の変化に気づくのが遅い。'],
+  ['真面目な優等生','努力家で責任感が強い。ダイエットを決意しては誘惑に負け、自己嫌悪と満腹の幸せの間で揺れる。'],
+  ['小悪魔','からかうのが好きで余裕たっぷり。太っていく体さえ武器にして、わざと見せつけて相手を誘う。'],
+  ['尽くし系','相手の喜ぶ顔が何より好き。「あなたが喜ぶなら」と、出されたものを残さず全部食べてしまう。'],
+  ['食いしん坊','食べることが生きがい。罪悪感はほとんどなく、満腹の幸福感にとても弱い。'],
+  ['元アスリート','運動が得意で、引き締まった体が自慢だった。鈍く重くなっていく体とのギャップに戸惑い、悔しがる。'],
+ ]},
+ speechStyle:{mode:'set',items:[
+  ['丁寧語','一人称「私」。「〜です」「〜ます」の丁寧語。例：「もう、また食べさせる気ですか？」'],
+  ['明るいタメ口','一人称「私」。「〜だよ」「〜じゃん」の明るいタメ口。例：「えー、まだ全然食べれるって！」'],
+  ['甘えた口調','一人称「私」。語尾が伸びる甘えた口調「〜だもん」「〜してぇ」。例：「もうちょっとだけ、ちょうだぁい」'],
+  ['ツンデレ口調','一人称「私」。強がる口調「〜なんだからね」「べ、別に」。例：「べ、別にあんたのために食べてるんじゃないんだから」'],
+  ['お嬢様','一人称「わたくし」。「〜ですわ」「〜ですの」。例：「このくらい、わたくしには何でもありませんわ」'],
+  ['関西弁','一人称「うち」。「〜やん」「〜やで」「あかん」。例：「あかん、また増えとるやん……」'],
+  ['ボクっ娘','一人称「ボク」。「〜だよね」「〜かな」。例：「ボク、こんなに食べちゃって大丈夫かな」'],
+  ['クール','一人称「私」。短く言い切る淡々とした口調「〜だ」「〜ね」。例：「……別に。気にしてない」'],
+  ['おっとり','一人称「わたし」。ゆっくりした口調「〜ですねぇ」「〜かしら」。例：「あらぁ、またお洋服が小さくなったのかしら」'],
+  ['後輩口調','一人称「私」。相手を「先輩」と呼び、「〜っす」「〜ですよ」。例：「先輩、これ以上は無理っすよぉ」'],
+ ]},
+ partner:{mode:'set',items:[
+  ['料理上手な同棲彼氏','同棲中の彼氏。料理上手で、彼女においしいものを食べさせるのが生きがい。太っていく彼女を「かわいい」と全肯定する。'],
+  ['新婚の夫','年上の夫（新婚）。穏やかで包容力があり、妻をとことん甘やかす。'],
+  ['幼なじみ','昔からの幼なじみ。遠慮のない仲で、からかいながらも食べ物を差し入れてくる。'],
+  ['職場の先輩','職場の先輩。面倒見がよく、ランチや飲みにしょっちゅう連れ出してくれる。'],
+  ['ぽっちゃり好きの恋人','ふくよかな女性が好きな恋人。表には出さないが、彼女が太っていくことに密かに興奮している。'],
+  ['ルームシェアの女友達','ルームシェアしている女友達。お菓子作りが趣味で、試作品をいつも食べさせてくる。'],
+ ]},
+ method:{mode:'add',items:[
+  ['毎日の手料理','毎日の手料理を大盛りで'],['夜食・寝る前デザート','夜食と寝る前のデザートが習慣に'],['外食・食べ放題','デートのたびに外食や食べ放題'],
+  ['お菓子漬け','甘いものとお菓子が常に手元にある'],['高カロリードリンク','シェイクや甘いドリンクを毎日'],['ストレス食い','ストレスや寂しさで食べてしまう'],
+  ['動かない生活','在宅や送り迎えで運動量が激減'],['手ずから食べさせる','相手に「あーん」で食べさせられる'],
+ ]},
+ focusParts:{mode:'add',items:[['お腹','お腹'],['胸','胸'],['お尻','お尻'],['太もも','太もも'],['二の腕','二の腕'],['顔・二重あご','顔と二重あご'],['腰回り・背中','腰回りと背中']]},
+ mindset:{mode:'set',items:[
+  ['戸惑い→受け入れ','最初は体重の増加に戸惑い隠そうとするが、相手に肯定されるうちに少しずつ受け入れ、やがて今の体を好きになっていく。'],
+  ['抵抗→快楽堕ち','はじめは太ることに強く抵抗するが、満腹の快感と甘やかされる心地よさに負け、自分から食べ物を求めるようになる。'],
+  ['最初から前向き','最初から食べることにも太ることにも前向き。回を追うごとにさらに積極的になり、自分から太りたがる。'],
+  ['ダイエットのくり返し','ダイエットを決意しては挫折するのをくり返し、そのたびに前より太っていく。最後は諦めて開き直る。'],
+  ['恥じらい→見せたい','太った体を見られるのが恥ずかしかったのが、次第に相手に見せつけて反応を楽しむようになる。'],
+  ['無自覚→気づいて動揺','自分が太っていることにしばらく気づかず、ある日突然自覚して動揺する。そこから意識し始める。'],
+ ]},
+ sensualNotes:{mode:'add',items:[
+  ['甘々イチャラブ','甘くとろけるようなイチャラブ'],['焦らし','じっくり焦らしてから'],['羞恥','太った体を見られる・触られる羞恥'],
+  ['言葉責め','「こんなに柔らかくなって」と言葉で責められる'],['食べさせながら','食べさせながら・満腹のまま触れ合う'],
+  ['お腹を愛撫','膨らんだお腹を撫でる・揉む・顔をうずめる'],['満腹の快感','はちきれそうな満腹感そのものに感じてしまう'],
+  ['体重測定プレイ','体重計に乗せて数字を読み上げられる'],['服が弾ける','きつい服のボタンが弾ける・脱がされる'],
+  ['重さを感じる','のしかかる重み・密着する肉の温かさ'],['ヒロイン主導','ヒロインが自分から求めて誘う'],['事後の余韻','事後に寄り添ってまどろむ余韻'],
+ ]},
+ situations:{mode:'add',items:[
+  ['同棲生活','同棲生活'],['体重測定','毎朝の体重測定'],['服の買い替え','服のサイズ買い替え'],['制服がきつい','制服や仕事着がきつくなる'],
+  ['周りに気づかれる','友人や同僚に体型の変化を気づかれる'],['昔の写真と比べる','昔の写真と今を見比べる'],['デート','デート'],['旅行','旅行先での食べ歩き'],
+  ['季節のイベント','クリスマスやお正月のごちそう'],['健康診断','健康診断'],
+ ]},
+};
+let myTpl={};
+async function loadTpl(){try{myTpl=await api('/api/templates')}catch(e){myTpl={}}}
+function tplHtml(k){const t=TPL[k];if(!t)return '';const mine=myTpl[k]||[];
+ return `<div class="tpl"><select onchange="applyTpl('${k}',this)"><option value="">テンプレから${t.mode==='add'?'足す':'選ぶ'}…</option>`+
+ `<optgroup label="定番">`+t.items.map((x,i)=>`<option value="b${i}">${esc(x[0])}</option>`).join('')+`</optgroup>`+
+ (mine.length?`<optgroup label="マイテンプレ">`+mine.map((x,i)=>`<option value="m${i}">★ ${esc(x.name)}</option>`).join('')+`</optgroup>`:'')+
+ `</select><button class="sub mini" title="今の内容をマイテンプレに保存" onclick="saveTpl('${k}')">★保存</button>`+
+ (mine.length?`<button class="sub mini" title="マイテンプレを削除" onclick="delTpl('${k}')">削除</button>`:'')+`</div>`}
+function applyTpl(k,sel){const v=sel.value;if(!v)return;const t=TPL[k];
+ const text=v[0]==='b'?t.items[+v.slice(1)][1]:(myTpl[k]||[])[+v.slice(1)].text;
+ const el=$('f_'+k);
+ if(t.mode==='add'&&v[0]==='b'){const cur=el.value.trim();if(!cur.split(/[、,，]\s*/).includes(text))el.value=cur?cur+'、'+text:text}
+ else{if(el.value.trim()&&el.value.trim()!==text&&!confirm('今の内容をテンプレで置き換えますか？')){sel.value='';return}el.value=text}
+ sel.value=''}
+async function saveTpl(k){const text=$('f_'+k).value.trim();if(!text){alert('先に内容を入力してね');return}
+ const name=prompt('マイテンプレの名前',text.slice(0,15));if(!name)return;
+ const s=collect();myTpl=await api('/api/templates','POST',{field:k,name,text});cur.settings=s;renderEdit()}
+async function delTpl(k){const mine=myTpl[k]||[];if(!mine.length)return;
+ const list=mine.map((x,i)=>`${i+1}: ${x.name}`).join('\n');const n=prompt('削除するマイテンプレの番号\n'+list);if(!n)return;
+ const x=mine[+n-1];if(!x){alert('番号が違うよ');return}if(!confirm(`「${x.name}」を削除しますか？`))return;
+ const s=collect();myTpl=await api('/api/templates/delete','POST',{field:k,name:x.name});cur.settings=s;renderEdit()}
+function stageHtml(w){const st=w.stage;return `<div class="stage">体型：<b>${esc(st.name)}</b>（BMI ${st.bmi}）`+(st.next_weight?` <small>→ ${st.next_weight}kg で「${esc(st.next_name)}」</small>`:'')+`</div>`}
+// ---- リーダー：1話ずつ表示し、前後に移動する。読んでいる話と文字の好みはこの端末に覚える
+let readNo=null;
+const RP_KEY='nm_reader';
+let rp=Object.assign({size:17,font:'gothic',lh:2.0},JSON.parse(localStorage.getItem(RP_KEY)||'{}'));
+function saveRp(){localStorage.setItem(RP_KEY,JSON.stringify(rp));applyRp()}
+function applyRp(){const r=document.documentElement.style;r.setProperty('--rsize',rp.size+'px');r.setProperty('--rlh',rp.lh);
+ r.setProperty('--rfont',rp.font==='mincho'?'"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif':'-apple-system,"Hiragino Sans","Yu Gothic UI","Meiryo","Noto Sans JP",sans-serif')}
+applyRp();
+function readKey(){return 'nm_read_'+cur.id}
+function getRead(){const n=cur.chapters.length;if(!n)return null;let r=readNo;if(r==null)r=+localStorage.getItem(readKey())||n;return Math.min(Math.max(1,r),n)}
+function setRead(no){readNo=no;try{localStorage.setItem(readKey(),no)}catch(e){}}
+function goCh(no){if(busy)return;editing=null;setRead(no);renderReader();const t=document.querySelector('.chnav');if(t)t.scrollIntoView({behavior:'smooth'})}
+// 本文：先頭の「# 第1話　題名」は見出しに回し、空行で段落、改行は改行のまま
+function splitTitle(text){const m=String(text).match(/^\s*#{1,3}\s*(.+)\n/);if(!m)return [null,text];
+ const t=m[1].replace(/^第\s*\d+\s*話[\s　:：]*/,'').trim();return [t||null,text.slice(m[0].length)]}
+function bodyHtml(text){return String(text).replace(/\r/g,'').replace(/\*\*(.+?)\*\*/g,'$1').trim().split(/\n\s*\n+/)
+ .map(p=>`<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('')}
+function chapterHtml(c,last){
+ if(editing===c.no)return `<div class="ch" id="ch${c.no}"><h3>第${c.no}話を手直し</h3>
+ <textarea class="body" id="e_text">${esc(c.text)}</textarea>
+ <div class="row"><div><label>この話の終わりの体重kg</label><input id="e_w" type="number" step="0.1" value="${c.endWeight}"></div></div>
+ <label>あらすじ（次の話に渡される）</label><textarea id="e_sum">${esc(c.summary)}</textarea>
+ <p><button onclick="saveCh(${c.no})">保存</button> <button class="sub" onclick="editing=null;renderEdit()">やめる</button></p></div>`;
+ const [title,body]=splitTitle(c.text);
+ return `<article class="ch rd" id="ch${c.no}"><div class="rdhead"><div class="rdno">第${c.no}話</div>${title?`<h2>${esc(title)}</h2>`:''}
+ <div class="rdmeta">${c.startWeight} → <b>${c.endWeight}kg</b>（+${(c.endWeight-c.startWeight).toFixed(1)}）・${c.text.length.toLocaleString()}字</div></div>
+ <details class="sum"><summary>あらすじ</summary>${esc(c.summary)}</details>
+ <div class="txt">${bodyHtml(body)}</div>
+ <div class="chtools"><button class="sub mini" onclick="editCh(${c.no})">✏️ 手直し</button>`+(last?`<button class="sub mini" onclick="gen(true)">🔄 作り直す</button>`:'')+
+ `<button class="sub mini" onclick="exp1(${c.no})">💾 txt</button><button class="sub mini" onclick="delCh(${c.no})">🗑 削除</button></div></article>`}
+function navHtml(no,n,bottom){
+ const prev=no>1?`<button class="sub" onclick="goCh(${no-1})">‹ 前の話</button>`:`<span></span>`;
+ const next=no<n?`<button class="sub" onclick="goCh(${no+1})">次の話 ›</button>`:(bottom?`<button onclick="gen(false)" ${cur.generating?'disabled':''}>✍️ 第${n+1}話を書く</button>`:`<span></span>`);
+ if(bottom)return `<div class="chnav bottom">${prev}${next}</div>`;
+ return `<div class="chnav">${prev}<select onchange="goCh(+this.value)">`+cur.chapters.map(c=>{const [t]=splitTitle(c.text);
+  return `<option value="${c.no}" ${c.no===no?'selected':''}>第${c.no}話 ${esc(t||'')}（${c.endWeight}kg）</option>`}).join('')+`</select>${next}
+ <button class="sub icon" title="文字の大きさ・書体" onclick="$('rpbox').classList.toggle('open')">Aa</button>
+ <button class="sub icon" title="集中して読む" onclick="toggleFocus()">⛶</button></div>
+ <div id="rpbox" class="rpbox"><span>文字</span><button class="sub mini" onclick="rp.size=Math.max(13,rp.size-1);saveRp()">A−</button><b id="rpsize">${rp.size}</b><button class="sub mini" onclick="rp.size=Math.min(26,rp.size+1);saveRp()">A＋</button>
+ <span>行間</span><button class="sub mini" onclick="rp.lh=Math.max(1.5,+(rp.lh-0.1).toFixed(1));saveRp()">−</button><button class="sub mini" onclick="rp.lh=Math.min(2.6,+(rp.lh+0.1).toFixed(1));saveRp()">＋</button>
+ <span>書体</span><button class="sub mini ${rp.font==='gothic'?'on':''}" onclick="rp.font='gothic';saveRp();renderReader()">ゴシック</button><button class="sub mini ${rp.font==='mincho'?'on':''}" onclick="rp.font='mincho';saveRp();renderReader()">明朝</button></div>`}
+function readerHtml(){const n=cur.chapters.length;
+ if(!n)return '<p class="hint">まだお話はありません。「キャラ」「展開・文体」タブで設定してから「次の話を生成」を押してね。</p>';
+ const no=editing||getRead();const c=cur.chapters[no-1];
+ return navHtml(no,n,false)+chapterHtml(c,no===n)+(editing?'':navHtml(no,n,true))}
+function renderReader(){const el=$('reader');if(el)el.innerHTML=readerHtml();const b=$('rpsize');if(b)b.textContent=rp.size}
+function toggleFocus(){document.body.classList.toggle('focus');if(document.body.classList.contains('focus')){const t=document.querySelector('.chnav');if(t)t.scrollIntoView()}}
+// 編集画面はタブで分ける（お話／キャラ／体重・長さ／展開・文体）。入力欄は全部DOMに置いたまま表示だけ切り替える
+let tab='story';
+const TABS=[['story','📖 お話'],['chara','👤 キャラ'],['weight','⚖️ 体重・長さ'],['plot','🎬 展開・文体']];
+const TAB_FIELDS={chara:['title','heroineName','age','height','personality','speechStyle','partner'],weight:['initialWeight','targetWeight','paceKg','charsTarget'],plot:['method','focusParts','mindset','situations','sensualNotes','ngItems']};
+function fieldHtml(k){const s=cur.settings;const t=F.find(f=>f[0]===k);
+ return `<label>${t[1]}</label>`+(t[2]==='a'?`<textarea id="f_${k}">${esc(s[k])}</textarea>`:`<input id="f_${k}" value="${esc(s[k])}" ${t[2]==='n'?'inputmode="decimal"':''}>`)+tplHtml(k)}
+function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ document.querySelectorAll('.pane').forEach(p=>p.style.display=p.dataset.t===t?'':'none');
+ const tb=document.querySelector('.tabs');if(tb&&tb.getBoundingClientRect().top<0)tb.scrollIntoView()}
+function renderEdit(){const s=cur.settings;if(!s.charsTarget)s.charsTarget=3000;const pct=Math.min(100,Math.max(0,(curW(cur)-s.initialWeight)/Math.max(1,(s.targetWeight-s.initialWeight))*100));
+const pane=(k,html)=>`<div class="pane" data-t="${k}" ${tab===k?'':'style="display:none"'}>${html}</div>`;
+const saveRow=extra=>`<p class="acts"><button onclick="saveWork()">設定を保存</button>${extra||''}</p>`;
+$('edit').innerHTML=`<div class="bar"><i style="width:${pct}%"></i></div><small>現在 ${curW(cur)}kg → 目標 ${s.targetWeight}kg（${pct.toFixed(0)}%）</small>${stageHtml(cur)}`+
+`<div class="tabs">`+TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" data-t="${k}" onclick="setTab('${k}')">${l}</button>`).join('')+`</div>`+
+pane('story',`<div class="who">${esc(s.heroineName||'（ヒロイン未設定）')}・${esc(s.age)}歳・${esc(s.height)}cm ／ 1話 +${esc(s.paceKg)}kg・約${esc(s.charsTarget)}字 ／ エロ度${esc(s.eroLevel)}</div>
+<p class="acts"><button onclick="gen(false)" id="genbtn" ${cur.generating?'disabled':''}>次の話を生成</button> <button class="stop" id="stopbtn" style="display:none" onclick="stopGen()">止める</button></p>
+<div id="prog" ${cur.generating?'style="display:block"':''}><span id="progmsg">${cur.generating?'✍️ 裏で書いてるよ…できたらここに出るね':'生成中…'}</span><span id="sec"></span></div>
+<div id="live"></div>
+<div id="reader">${readerHtml()}</div>`)+
+pane('chara',TAB_FIELDS.chara.map(fieldHtml).join('')+saveRow(` <button class="sub" onclick="yui()">結衣プリセット</button> <button class="sub" onclick="delWork()">作品を削除</button>`))+
+pane('weight',TAB_FIELDS.weight.map(fieldHtml).join('')+saveRow())+
+pane('plot',TAB_FIELDS.plot.map(fieldHtml).join('')+
+`<label>エロ度 (0-5): <span id="erov">${s.eroLevel}</span></label><input type="range" min="0" max="5" id="f_eroLevel" value="${s.eroLevel}" oninput="document.getElementById('erov').textContent=this.value">
+<label><input type="checkbox" id="f_ohoVoice" ${s.ohoVoice?'checked':''} style="width:auto"> おほ声あり</label>
+<label>文体</label><select id="f_narrationStyle"><option value="heroine" ${s.narrationStyle==='heroine'?'selected':''}>ヒロイン一人称（朗読向け）</option><option value="standard" ${s.narrationStyle==='standard'?'selected':''}>三人称</option></select>`+saveRow())}
+function collect(){const s={...cur.settings};F.forEach(([k])=>s[k]=$('f_'+k).value);s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.narrationStyle=$('f_narrationStyle').value;NUMS.forEach(k=>s[k]=+s[k]);cur.title=s.title;return s}
+async function saveWork(){cur.settings=collect();await api('/api/works','POST',{id:cur.id,title:cur.title,settings:cur.settings});await load();alert('保存しました')}
+async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,narrationStyle:'heroine'},chapters:[]});cur=null;await load();select(w.id)}
+function yui(){Object.assign(cur.settings,{title:'彼女の丸くなる理由',heroineName:'結衣',age:24,height:158,initialWeight:48.2,targetWeight:100,paceKg:4,eroLevel:4,ohoVoice:true,narrationStyle:'heroine'});cur.title='彼女の丸くなる理由';renderEdit()}
+async function delWork(){if(!confirm('作品を削除しますか？'))return;await api('/api/works/'+cur.id,'DELETE');cur=null;await load();$('edit').innerHTML='<p>削除しました</p>'}
+async function delCh(no){if(!confirm('この話を削除しますか？'))return;await api(`/api/works/${cur.id}/chapters/${no}`,'DELETE');setRead(Math.max(1,no-1));await load()}
+function exp1(no){NM.exportChapter(cur.id,no)}
+async function restoreBk(inp){const f=inp.files[0];inp.value='';if(!f)return;try{const n=await NM.restore(f);$('bk').close();await load();alert(n+'作品を読み込みました')}catch(e){alert('読み込めませんでした: '+e.message)}}
+function editCh(no){if(busy)return;editing=no;setRead(no);tab='story';renderEdit();$('ch'+no).scrollIntoView({behavior:'smooth'})}
+async function saveCh(no){try{await api(`/api/works/${cur.id}/chapters/${no}`,'POST',{text:$('e_text').value,summary:$('e_sum').value,endWeight:+$('e_w').value});editing=null;await load()}catch(e){alert('保存に失敗: '+e.message)}}
+async function stopGen(){try{await api(`/api/works/${cur.id}/stop`,'POST')}catch(e){}if(aborter)aborter.abort()}
+let timer=null;
+async function gen(redo){
+ if(busy)return;
+ if(redo&&!confirm('最後の話を作り直しますか？（できあがったら今の話と入れ替わります）'))return;
+ cur.settings=collect();await api('/api/works','POST',{id:cur.id,title:cur.title,settings:cur.settings});
+ busy=true;editing=null;if(tab!=='story')setTab('story');$('genbtn').disabled=true;$('stopbtn').style.display='';$('prog').style.display='block';$('progmsg').textContent=redo?'作り直し中…':'生成中…';
+ let sec=0;timer=setInterval(()=>{$('sec').textContent=' '+ ++sec +'秒'},1000);
+ const no=redo?cur.chapters.length:cur.chapters.length+1;
+ document.body.classList.remove('focus');if($('reader'))$('reader').style.display='none';
+ $('live').innerHTML=`<article class="ch rd live"><div class="rdhead"><div class="rdno">第${no}話（${redo?'作り直し中':'執筆中'}）</div></div><div class="txt" id="livetxt"></div><p><small id="livecnt" style="color:#999"></small></p></article>`;
+ $('live').scrollIntoView({behavior:'smooth'});
+ aborter=new AbortController();let err=null,done=false,text='';
+ try{
+  const r=await fetch(`/api/works/${cur.id}/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({redo}),signal:aborter.signal});
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||r.status)}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  while(true){const {value,done:end}=await rd.read();if(end)break;buf+=dec.decode(value,{stream:true});let i;
+   while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;const ev=JSON.parse(line);
+    if(ev.t==='text'){text+=ev.v;$('livetxt').innerHTML=bodyHtml(text);$('livecnt').textContent=text.length+'字'}
+    else if(ev.t==='info'){$('progmsg').textContent=ev.v}
+    else if(ev.t==='error'){err=ev.error}
+    else if(ev.t==='done'){done=true}}}
+  if(err)throw new Error(err);
+  if(!done)throw new Error('途中で接続が切れました');
+ }catch(e){if(e.name==='AbortError'){alert('止めました（この話は保存していません）')}
+  else{alert('生成に失敗: '+e.message)}}
+ finally{clearInterval(timer);busy=false;aborter=null;$('live').innerHTML='';if(done)setRead(no);await load();loadBal();
+  if($('reader'))$('reader').style.display='';
+  if(done&&cur&&cur.chapters.length){const t=document.querySelector('.chnav');if(t)t.scrollIntoView({behavior:'smooth'})}}}
+async function openCfg(){const c=await api('/api/config');$('c_base').value=c.base_url;$('c_key').value=c.api_key;$('c_key').placeholder=c.api_key?'':'（変えないときは空のまま）';$('c_max').value=c.max_tokens;
+$('c_model').innerHTML=c.models.map(m=>`<option value="${m[0]}" ${c.model===m[0]?'selected':''}>${m[1]}</option>`).join('');$('c_model_custom').value=c.models.some(m=>m[0]===c.model)?'':c.model;$('cfg').showModal()}
+async function saveCfg(){const c={base_url:$('c_base').value,api_key:$('c_key').value,max_tokens:+$('c_max').value,model:$('c_model_custom').value||$('c_model').value};await api('/api/config','POST',c);$('cfg').close();loadBal();alert('保存しました')}
+async function loadBal(){try{const b=await api('/api/balance');$('bal').textContent=b.usd==null?'':'残高 $'+b.usd.toFixed(2)+(b.diem?' / '+b.diem+' DIEM':'')}catch(e){$('bal').textContent='残高 取得失敗'}}
+loadTpl().then(load);loadBal();
+</script></body></html>
