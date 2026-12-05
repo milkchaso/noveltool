@@ -54,7 +54,9 @@ button.mini{padding:4px 10px;font-size:12px;white-space:nowrap}
 .tabs{display:flex;gap:4px;margin:12px 0 4px;position:sticky;top:0;z-index:5;background:#17141c;padding:6px 0;overflow-x:auto}
 .tabs button{flex:1;background:#2a2438;white-space:nowrap;padding:9px 10px;border-radius:8px 8px 0 0}
 .tabs button.on{background:#7c4dbd}
-.who{font-size:12px;color:#aaa;margin-top:8px}.hint{color:#aaa;font-size:14px;line-height:1.7}
+.who{font-size:12px;color:#aaa;margin-top:8px}
+.plan{margin-top:10px}.plan summary{cursor:pointer;color:#c9b3f0;font-size:14px}.plan textarea{min-height:96px;margin-top:6px}.plan small{color:#999;font-size:12px}
+.planused{margin-top:8px;color:#b9a6dd;white-space:pre-wrap}.hint{color:#aaa;font-size:14px;line-height:1.7}
 .acts{margin-top:14px}
 .row{display:flex;gap:10px}.row>div{flex:1}
 #prog{display:none;margin-top:10px;color:#e7b}
@@ -224,7 +226,10 @@ function bodyBlock(s, cur) {
   return lines.join('\n');
 }
 const v = x => (x === undefined || x === null) ? '' : x;
-function buildMessages(work) {
+const PLAN_MAX = 2000;
+const cleanPlan = p => String(p || '').trim().slice(0, PLAN_MAX);
+const planBlock = plan => plan ? '【この話の展開メモ（作者の希望）】この流れに沿って書くこと。メモに書かれていない部分は自由に補ってよい。【今回のプレイ】【体重の進め方】などと食い違うときは、このメモを優先する。\n' + plan : '';
+function buildMessages(work, plan = '') {
   const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1, n = charsTarget(s);
   const summaries = chapters.map(c => `第${c.no}話 (${c.startWeight}→${c.endWeight}kg): ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
   const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-800) : '';
@@ -257,13 +262,14 @@ ${sensualBlock(parseInt(s.eroLevel || 0))}
 【これまでのあらすじ】
 ${summaries}
 ${lastText ? `【直前話の末尾（話のつながりの参考。文体や読点の打ち方はまねせず、上の【文体】に従う）】${lastText}` : ''}
+${planBlock(plan)}
 
 出力形式を厳守してください。本文の後に区切り線と管理情報を付けます（管理情報は本文に混ぜない）：
 （本文）
 ---
 体重: XX.Xkg
 あらすじ: （この話の要約を150字以内で）`;
-  return [{role: 'system', content: system}, {role: 'user', content: `第${nextNo}話を書いてください。現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。${eroUser(parseInt(s.eroLevel || 0), s.partner)}`}];
+  return [{role: 'system', content: system}, {role: 'user', content: `第${nextNo}話を書いてください。現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。${eroUser(parseInt(s.eroLevel || 0), s.partner)}${plan ? '展開メモの流れに沿って書いてください。' : ''}`}];
 }
 const CONTINUE_PROMPT = '出力が途中で切れました。直前の文の続きから、前の文章をくり返さずにそのまま書き続けてください。本文を書き終えたら、最後に区切り線と管理情報（体重・あらすじ）を付けてください。';
 
@@ -467,12 +473,13 @@ async function keepAwake(on) {   // 書いている間は画面を消さない�
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && GENERATING.size) keepAwake(true); });
 
-async function generate(wid, redo, emit) {
+async function generate(wid, redo, emit, plan = '') {
   const works = getWorks(), w = findWork(works, wid), cfg = getConfig();
   if (cfg.base_url.includes('venice') && !cfg.api_key) throw new ApiError('APIキーが未設定です。右上の「API設定」からVeniceのAPIキーを入れてください。');
   if (redo && !(w.chapters || []).length) throw new ApiError('作り直す話がありません');
   const base = redo ? Object.assign({}, w, {chapters: w.chapters.slice(0, -1)}) : w;
-  const messages = buildMessages(base), maxTokens = tokenBudget(w.settings, cfg);
+  if (redo && !plan) plan = cleanPlan(w.chapters[w.chapters.length - 1].plan);   // 作り直しは前回のメモを使い回す
+  const messages = buildMessages(base, plan), maxTokens = tokenBudget(w.settings, cfg);
   const ac = new AbortController(); STOP.set(wid, ac); GENERATING.add(wid); keepAwake(true);
   let raw = '';
   const think = new ThinkFilter(), hider = new MetaHider();
@@ -508,6 +515,13 @@ async function generate(wid, redo, emit) {
     if (/�/.test(raw)) { emit({t: 'info', v: '化けた文字を直しています…'}); raw = await repairBroken(raw, cfg); }
     if (ac.signal.aborted) throw new DOMException('stopped', 'AbortError');
     const ch = parseResult(raw, base);
+    if (plan) ch.plan = plan;
+    if (needsPunct(w.settings, ch.text)) {
+      emit({t: 'info', v: '✨ 読点（、）を整えています…（1分くらい）'});
+      const [nt, fixed] = await punctFix(ch.text, cfg);
+      if (fixed) { ch.textBeforePunct = ch.text; ch.text = nt; }
+      if (ac.signal.aborted) throw new DOMException('stopped', 'AbortError');
+    }
     const works2 = getWorks(), w2 = findWork(works2, wid);
     if (redo) w2.chapters[w2.chapters.length - 1] = ch; else (w2.chapters = w2.chapters || []).push(ch);
     relinkWeights(w2); saveWorks(works2);
@@ -574,6 +588,7 @@ async function punctFix(text, cfg) {
   return [out.join('\n\n'), fixed, chunks.length];
 }
 const commaCount = t => (t.match(/、/g) || []).length;
+const needsPunct = (settings, text) => settings.autoPunct !== false && commaCount(text) > 1.2 * Math.max(1, (text.match(/。/g) || []).length);
 function worksForClient() {
   return getWorks().map(w => Object.assign(w, {stage: stageInfo(currentWeight(w), Number(w.settings.height || 158)), generating: GENERATING.has(w.id)}));
 }
@@ -620,7 +635,7 @@ async function route(method, path, body, signal) {
           let closed = false;
           const emit = o => { if (!closed) ctrl.enqueue(enc.encode(JSON.stringify(o) + '\n')); };
           if (signal) signal.addEventListener('abort', () => { const ac = STOP.get(wid); if (ac) ac.abort(); });
-          generate(wid, !!body.redo, emit)
+          generate(wid, !!body.redo, emit, cleanPlan(body.plan))
             .catch(e => { if (e.name === 'AbortError') { closed = true; ctrl.error(new DOMException('止めました', 'AbortError')); return; } emit({t: 'error', error: e.message}); })
             .finally(() => { if (!closed) { closed = true; ctrl.close(); } });
         },
@@ -831,7 +846,7 @@ function chapterHtml(c,last){
  const [title,body]=splitTitle(c.text);
  return `<article class="ch rd" id="ch${c.no}"><div class="rdhead"><div class="rdno">第${c.no}話</div>${title?`<h2>${esc(title)}</h2>`:''}
  <div class="rdmeta">${c.startWeight} → <b>${c.endWeight}kg</b>（+${(c.endWeight-c.startWeight).toFixed(1)}）・${c.text.length.toLocaleString()}字</div></div>
- <details class="sum"><summary>あらすじ</summary>${esc(c.summary)}</details>
+ <details class="sum"><summary>あらすじ</summary>${esc(c.summary)}${c.plan?`<div class="planused">📝 展開メモ：${esc(c.plan)}</div>`:''}</details>
  <div class="txt">${bodyHtml(body)}</div>
  <div class="chtools"><button class="sub mini" onclick="editCh(${c.no})">✏️ 手直し</button>`+(last?`<button class="sub mini" onclick="gen(true)">🔄 作り直す</button>`:'')+
  (c.textBeforePunct?`<button class="sub mini" onclick="punctUndo(${c.no})">↩ 読点を戻す</button>`:`<button class="sub mini" onclick="punctRun([${c.no}])">✨ 読点を整える</button>`)+
@@ -868,6 +883,7 @@ const saveRow=extra=>`<p class="acts"><button onclick="saveWork()">設定を保�
 $('edit').innerHTML=`<div class="bar"><i style="width:${pct}%"></i></div><small>現在 ${curW(cur)}kg → 目標 ${s.targetWeight}kg（${pct.toFixed(0)}%）</small>${stageHtml(cur)}`+
 `<div class="tabs">`+TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" data-t="${k}" onclick="setTab('${k}')">${l}</button>`).join('')+`</div>`+
 pane('story',`<div class="who">${esc(s.heroineName||'（ヒロイン未設定）')}・${esc(s.age)}歳・${esc(s.height)}cm ／ 1話 +${esc(s.paceKg)}kg・約${esc(s.charsTarget)}字 ／ エロ度${esc(s.eroLevel)}</div>
+${planHtml()}
 <p class="acts"><button onclick="gen(false)" id="genbtn" ${cur.generating?'disabled':''}>次の話を生成</button> <button class="stop" id="stopbtn" style="display:none" onclick="stopGen()">止める</button>${cur.chapters.length?' <button class="sub" id="punctbtn" onclick="punctAll()">✨ 読点をまとめて整える</button>':''}</p>
 <div id="prog" ${cur.generating?'style="display:block"':''}><span id="progmsg">${cur.generating?'✍️ 裏で書いてるよ…できたらここに出るね':'生成中…'}</span><span id="sec"></span></div>
 <div id="live"></div>
@@ -877,10 +893,11 @@ pane('weight',TAB_FIELDS.weight.map(fieldHtml).join('')+saveRow())+
 pane('plot',TAB_FIELDS.plot.map(fieldHtml).join('')+
 `<label>エロ度 (0-5): <span id="erov">${s.eroLevel}</span></label><input type="range" min="0" max="5" id="f_eroLevel" value="${s.eroLevel}" oninput="document.getElementById('erov').textContent=this.value">
 <label><input type="checkbox" id="f_ohoVoice" ${s.ohoVoice?'checked':''} style="width:auto"> おほ声あり</label>
+<label><input type="checkbox" id="f_autoPunct" ${s.autoPunct!==false?'checked':''} style="width:auto"> 書き終わったら読点（、）を自動で整える</label>
 <label>文体</label><select id="f_narrationStyle"><option value="heroine" ${s.narrationStyle==='heroine'?'selected':''}>ヒロイン一人称（朗読向け）</option><option value="standard" ${s.narrationStyle==='standard'?'selected':''}>三人称</option></select>`+saveRow())}
-function collect(){const s={...cur.settings};F.forEach(([k])=>s[k]=$('f_'+k).value);s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.narrationStyle=$('f_narrationStyle').value;NUMS.forEach(k=>s[k]=+s[k]);cur.title=s.title;return s}
+function collect(){const s={...cur.settings};F.forEach(([k])=>s[k]=$('f_'+k).value);s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.autoPunct=$('f_autoPunct').checked;s.narrationStyle=$('f_narrationStyle').value;NUMS.forEach(k=>s[k]=+s[k]);cur.title=s.title;return s}
 async function saveWork(){cur.settings=collect();await api('/api/works','POST',{id:cur.id,title:cur.title,settings:cur.settings});await load();alert('保存しました')}
-async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,narrationStyle:'heroine'},chapters:[]});cur=null;await load();select(w.id)}
+async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,autoPunct:true,narrationStyle:'heroine'},chapters:[]});cur=null;await load();select(w.id)}
 function yui(){Object.assign(cur.settings,{title:'彼女の丸くなる理由',heroineName:'結衣',age:24,height:158,initialWeight:48.2,targetWeight:100,paceKg:4,eroLevel:4,ohoVoice:true,narrationStyle:'heroine'});cur.title='彼女の丸くなる理由';renderEdit()}
 async function delWork(){if(!confirm('作品を削除しますか？'))return;await api('/api/works/'+cur.id,'DELETE');cur=null;await load();$('edit').innerHTML='<p>削除しました</p>'}
 // ---- 読点を整える（内容はそのまま「、」だけ）
@@ -907,6 +924,14 @@ function editCh(no){if(busy)return;editing=no;setRead(no);tab='story';renderEdit
 async function saveCh(no){try{await api(`/api/works/${cur.id}/chapters/${no}`,'POST',{text:$('e_text').value,summary:$('e_sum').value,endWeight:+$('e_w').value});editing=null;await load()}catch(e){alert('保存に失敗: '+e.message)}}
 async function stopGen(){try{await api(`/api/works/${cur.id}/stop`,'POST')}catch(e){}if(aborter)aborter.abort()}
 let timer=null;
+// ---- 次の話の展開メモ（任意）。この端末に下書きとして覚え、書き終わったら空にする
+function planKey(){return 'nm_plan_'+cur.id}
+function getPlan(){try{return localStorage.getItem(planKey())||''}catch(e){return ''}}
+function setPlan(v){try{v?localStorage.setItem(planKey(),v):localStorage.removeItem(planKey())}catch(e){}}
+function planHtml(){const p=getPlan();
+ return `<details class="plan" ${p?'open':''}><summary>📝 次の話の展開メモ（書かなくてもOK）</summary>
+ <textarea id="planbox" maxlength="2000" placeholder="例：会社の飲み会で食べすぎて動けなくなり、カイの部屋へ。ソファで騎乗位、最後はお腹を撫でられながら眠る。&#10;書いた流れで次の話を書くよ。空ならおまかせ。" oninput="setPlan(this.value)">${esc(p)}</textarea>
+ <small>「🔄 作り直す」でここが空のときは、その話を書いたときのメモをもう一度使うよ。</small></details>`}
 async function gen(redo){
  if(busy)return;
  if(redo&&!confirm('最後の話を作り直しますか？（できあがったら今の話と入れ替わります）'))return;
@@ -919,7 +944,7 @@ async function gen(redo){
  $('live').scrollIntoView({behavior:'smooth'});
  aborter=new AbortController();let err=null,done=false,text='';
  try{
-  const r=await fetch(`/api/works/${cur.id}/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({redo}),signal:aborter.signal});
+  const r=await fetch(`/api/works/${cur.id}/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({redo,plan:getPlan()}),signal:aborter.signal});
   if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||r.status)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
   while(true){const {value,done:end}=await rd.read();if(end)break;buf+=dec.decode(value,{stream:true});let i;
@@ -932,7 +957,7 @@ async function gen(redo){
   if(!done)throw new Error('途中で接続が切れました');
  }catch(e){if(e.name==='AbortError'){alert('止めました（この話は保存していません）')}
   else{alert('生成に失敗: '+e.message)}}
- finally{clearInterval(timer);busy=false;aborter=null;$('live').innerHTML='';if(done)setRead(no);await load();loadBal();
+ finally{clearInterval(timer);busy=false;aborter=null;$('live').innerHTML='';if(done)setRead(no);if(done&&!redo)setPlan('');await load();loadBal();
   if($('reader'))$('reader').style.display='';
   if(done&&cur&&cur.chapters.length){const t=document.querySelector('.chnav');if(t)t.scrollIntoView({behavior:'smooth'})}}}
 async function openCfg(){const c=await api('/api/config');$('c_base').value=c.base_url;$('c_key').value=c.api_key;$('c_key').placeholder=c.api_key?'':'（変えないときは空のまま）';$('c_max').value=c.max_tokens;
