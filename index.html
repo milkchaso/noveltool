@@ -199,6 +199,20 @@ function eroMust(level) { return level >= 3 ? '相手との性行為（本番）
 function eroUser(level, partner) { return level >= 3 ? 'この話では相手との性行為の場面を、省略せず最後まで書いてください。' : ''; }
 function charsTarget(s) { let n = parseInt(Number(s.charsTarget || DEFAULT_CHARS)); if (!isFinite(n)) n = DEFAULT_CHARS; return Math.max(500, Math.min(n, 20000)); }
 function tokenBudget(s, cfg) { const want = Math.floor(charsTarget(s) * TOKENS_PER_CHAR) + TOKEN_MARGIN; const cap = parseInt(cfg.max_tokens || DEFAULT_CONFIG.max_tokens); return Math.max(512, Math.min(want, cap)); }
+function num(x) { return String(Math.round(Number(x) * 10) / 10); }
+function goalWeight(s, cur) {
+  const pace = Number(s.paceKg || 4), target = Number(s.targetWeight || cur + pace);
+  let g = cur + pace;
+  if (target > cur) g = Math.min(g, target);
+  return Math.round(g * 10) / 10;
+}
+function paceBlock(s, cur) {
+  const g = goalWeight(s, cur), gain = Math.round((g - cur) * 10) / 10;
+  return `この話の中で、体重を ${num(cur)}kg から ${num(g)}kg まで増やすこと（+${num(gain)}kg）。` +
+    `少なくとも +${num(gain * 0.8)}kg は増やし、話の終わりの体重測定では ${num(g)}kg 前後の数字を出す。` +
+    `一晩で0.数kgのような小刻みな増え方にはしない。+${num(gain)}kg に見合うだけの時間（数日〜数週間）を話の中で経過させ、` +
+    `その間の食べ方や体の変化をまとめて描く。管理情報の「体重」も ${num(g)}kg 前後にする。`;
+}
 function bodyBlock(s, cur) {
   const height = Number(s.height || 158), pace = Number(s.paceKg || 4), now = stageInfo(cur, height);
   const lines = [`現在 ${cur}kg・BMI ${now.bmi}「${now.name}」の段階：${now.desc}`, 'この段階の体の重さ・動きにくさ・服の窮屈さを、具体的な場面で描くこと。'];
@@ -221,7 +235,8 @@ function buildMessages(work) {
 
 【ヒロイン】${v(s.heroineName)} / ${v(s.age)}歳 / ${v(s.height)}cm / 性格: ${v(s.personality)} / 口調: ${v(s.speechStyle)}
 【相手】${v(s.partner)}
-【体重】開始 ${v(s.initialWeight)}kg → 目標 ${v(s.targetWeight)}kg / 現在 ${cur}kg / 1話の増加ペース最大 +${v(s.paceKg)}kg
+【体重】開始 ${v(s.initialWeight)}kg → 目標 ${v(s.targetWeight)}kg / 現在 ${cur}kg / この話の終わり ${num(goalWeight(s, cur))}kg
+【体重の進め方】${paceBlock(s, cur)}
 【今の体型】
 ${bodyBlock(s, cur)}
 【太らせ方】${v(s.method)}
@@ -248,7 +263,7 @@ ${lastText ? `【直前話の末尾】${lastText}` : ''}
 ---
 体重: XX.Xkg
 あらすじ: （この話の要約を150字以内で）`;
-  return [{role: 'system', content: system}, {role: 'user', content: `第${nextNo}話を書いてください。現在の体重は${cur}kgです。${eroUser(parseInt(s.eroLevel || 0), s.partner)}`}];
+  return [{role: 'system', content: system}, {role: 'user', content: `第${nextNo}話を書いてください。現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。${eroUser(parseInt(s.eroLevel || 0), s.partner)}`}];
 }
 const CONTINUE_PROMPT = '出力が途中で切れました。直前の文の続きから、前の文章をくり返さずにそのまま書き続けてください。本文を書き終えたら、最後に区切り線と管理情報（体重・あらすじ）を付けてください。';
 
@@ -430,7 +445,7 @@ function parseResult(raw, work) {
   }
   text = text.replace(/^\s*（本文）\s*\n/, '');
   if (weight === null) weight = cur + pace / 2;
-  weight = Math.max(cur, Math.min(weight, cur + pace, target > cur ? target : weight));
+  weight = Math.max(cur, Math.min(weight, cur + pace * 1.15, target > cur ? target : weight));
   if (!summary) summary = text.replace(/\s+/g, ' ').slice(0, 150);
   return {no: chapters.length + 1, text, startWeight: cur, endWeight: round1(weight), summary};
 }
