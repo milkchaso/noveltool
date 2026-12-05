@@ -166,7 +166,7 @@ const SENSUAL_GUIDE = [
   [1, 'ヒロインの羞恥・戸惑い・快感の揺れ動きを、体の反応（火照り、息づかい、震え、漏れる声）と一緒に描く。'],
   [2, '視線や指先、息づかいで少しずつ距離を縮め、焦らして緊張を高めてから行為へ進む。'],
   [3, '性的な場面は一本調子にしない。前戯→挿入→体位を変える→激しくなる→絶頂→余韻、と段階を踏み、場面ごとに速さと強さを変える（ゆっくり焦らす時間と、激しく突かれる時間を交互に）。'],
-  [3, '文章に緩急をつける。静かな場面は少し長めの文で感覚をじっくり、激しい場面は短い文・途切れる台詞・擬音を畳みかける。'],
+  [3, '文章に緩急をつける。静かな場面は少し長めの文で感覚をじっくり、激しい場面は短い文・途切れる台詞・擬音を畳みかける（短い文は句点で切る。読点で細かく刻まない）。'],
   [3, '感じ方を描き分ける：どこを・どう触られ・どう突かれて・どこがどう感じるのかを毎回具体的に。羞恥→戸惑い→快感に負けていく→理性が溶ける、と心も段階的に崩していく。'],
   [4, '太った体ならではの快感を混ぜる：重みで深く入る、揺れるお腹を掴まれる、肉と肉がぶつかる音、汗ばんで張りつく肌、満腹のお腹を押されながら突かれる苦しさと快感。'],
   [3, '性的な場面は省略や暗転でごまかさず、一つの山場として時間をかけて描く。行為の流れ・体の反応・声・心の動きを交互に重ねる。'],
@@ -227,10 +227,10 @@ const v = x => (x === undefined || x === null) ? '' : x;
 function buildMessages(work) {
   const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1, n = charsTarget(s);
   const summaries = chapters.map(c => `第${c.no}話 (${c.startWeight}→${c.endWeight}kg): ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
-  const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-1200) : '';
+  const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-800) : '';
   const style = (s.narrationStyle || 'heroine') === 'heroine'
-    ? '文体はヒロイン一人称（朗読向け）：地の文はすべてヒロインの「私」による状況説明と独白。台詞は基本ヒロインのものとし、相手の言動はヒロインの語りを通して伝える（相手の直接の台詞は最小限）。体重や体の変化もヒロイン自身が実況・感想として語る。一文を短くし、改行を多めに。読点（、）は打ちすぎない。単語ごとに区切らず、自然な息継ぎの位置だけに打つ。'
-    : '文体は三人称小説形式。地の文と台詞を使い分ける。読点（、）は打ちすぎない。単語ごとに区切らず、自然な息継ぎの位置だけに打つ。';
+    ? '文体はヒロイン一人称（朗読向け）：地の文はすべてヒロインの「私」による状況説明と独白。台詞は基本ヒロインのものとし、相手の言動はヒロインの語りを通して伝える（相手の直接の台詞は最小限）。体重や体の変化もヒロイン自身が実況・感想として語る。一文を短くし、改行を多めに。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「カイの、手が、腹を、揉んだ。」→良い例：「カイの手が腹を揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。'
+    : '文体は三人称小説形式。地の文と台詞を使い分ける。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「カイの、手が、腹を、揉んだ。」→良い例：「カイの手が腹を揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。';
   const system = `あなたは成人向け小説の作家です。以下の設定に厳密に従い、第${nextNo}話を書いてください。全員成人です。ヒロインは成人女性として描き、高校・中学などの学校生活や授業、学生服など未成年を連想させる描写はしないこと。
 
 【ヒロイン】${v(s.heroineName)} / ${v(s.age)}歳 / ${v(s.height)}cm / 性格: ${v(s.personality)} / 口調: ${v(s.speechStyle)}
@@ -256,7 +256,7 @@ ${sensualBlock(parseInt(s.eroLevel || 0))}
 
 【これまでのあらすじ】
 ${summaries}
-${lastText ? `【直前話の末尾】${lastText}` : ''}
+${lastText ? `【直前話の末尾（話のつながりの参考。文体や読点の打ち方はまねせず、上の【文体】に従う）】${lastText}` : ''}
 
 出力形式を厳守してください。本文の後に区切り線と管理情報を付けます（管理情報は本文に混ぜない）：
 （本文）
@@ -528,6 +528,52 @@ async function getBalance(cfg) {
 
 // ---------------------------------------------------------------- 画面側の fetch('/api/...') を受ける
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), {status, headers: {'Content-Type': 'application/json'}});
+// ---------------------------------------------------------------- 読点を整える（PC版 punct_fix と同じ）
+const PUNCT_PROMPT = "あなたは日本語の校正者です。渡された小説の文章の、読点（、）の打ち方だけを整えてください。\n・単語や文節ごとに打たれた余計な読点を消す。読点は一文に多くても2つまで、自然な息継ぎの位置だけに残す。（例：「カイの、手が、腹を、揉んだ。」→「カイの手が腹を揉んだ。」）\n・喘ぎ声や途切れる台詞で読点が続くところは、読点を消してつなげるか、読点を「……」や全角スペースに置き換える。（例：「……は、ぃ、っ、あ、来る、来ます、っ」→「……はぃっ　あ……来る、来ますっ」）\n・読点以外の文字（言葉・台詞・句点・改行・♡・゛・記号）は一文字も変えない。言い換え・追加・削除・要約は禁止。\n・出力は整えた文章だけ。説明・前置き・かぎ括弧の外の注釈は書かない。";
+const PUNCT_CHUNK = 1500;
+const PUNCT_IGNORE = /[、，,\s　…‥・―─—\-]/g;
+function editWithin(a, b, k) {
+  if (Math.abs(a.length - b.length) > k) return false;
+  const inf = k + 1;
+  let prev = new Map();
+  for (let j = 0; j <= Math.min(b.length, k); j++) prev.set(j, j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = new Map(); let best = inf;
+    for (let j = Math.max(0, i - k); j <= Math.min(b.length, i + k); j++) {
+      const g = (mp, x) => mp.has(x) ? mp.get(x) : inf;
+      const v = j === 0 ? i : Math.min(g(prev, j) + 1, g(cur, j - 1) + 1, g(prev, j - 1) + (a[i - 1] !== b[j - 1] ? 1 : 0));
+      cur.set(j, v); if (v < best) best = v;
+    }
+    if (best > k) return false;
+    prev = cur;
+  }
+  return (prev.has(b.length) ? prev.get(b.length) : inf) <= k;
+}
+function punctChunks(text) {
+  const paras = text.replace(/\r/g, '').trim().split(/\n{2,}/).filter(p => p.trim());
+  const chunks = []; let buf = '';
+  for (const p of paras) {
+    if (buf && buf.length + p.length + 2 > PUNCT_CHUNK) { chunks.push(buf); buf = p; }
+    else buf = buf ? buf + '\n\n' + p : p;
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+function punctOk(src, out) {
+  const a = src.replace(PUNCT_IGNORE, ''), b = out.replace(PUNCT_IGNORE, '');
+  return !!b && editWithin([...a], [...b], Math.max(8, Math.floor(a.length / 50)));
+}
+function punctCleanOut(out) { return out.replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^```[a-z]*\n|\n```$/g, '').trim(); }
+async function punctFix(text, cfg) {
+  const chunks = punctChunks(text), out = []; let fixed = 0;
+  for (const c of chunks) {
+    let r = '';
+    try { r = punctCleanOut(await callLlmOnce([{role: 'system', content: PUNCT_PROMPT}, {role: 'user', content: '次の文章の読点を整えてください。\n\n' + c}], cfg, Math.floor(c.length * 1.6) + 200)); } catch (e) { r = ''; }
+    if (r && punctOk(c, r)) { out.push(r); fixed++; } else out.push(c);
+  }
+  return [out.join('\n\n'), fixed, chunks.length];
+}
+const commaCount = t => (t.match(/、/g) || []).length;
 function worksForClient() {
   return getWorks().map(w => Object.assign(w, {stage: stageInfo(currentWeight(w), Number(w.settings.height || 158)), generating: GENERATING.has(w.id)}));
 }
@@ -581,10 +627,27 @@ async function route(method, path, body, signal) {
       });
       return new Response(stream, {headers: {'Content-Type': 'application/x-ndjson'}});
     }
+    if ((m = path.match(/^\/api\/works\/(\d+)\/punct\/(\d+)(\/undo)?$/))) {
+      const wid = +m[1], no = +m[2];
+      if (GENERATING.has(wid)) throw new Error('この作品はいま書いている途中だよ。終わってからにしてね');
+      let works = getWorks(), ch = findWork(works, wid).chapters.find(c => c.no === no);
+      if (!ch) throw new Error('話が見つかりません');
+      if (m[3]) {
+        if (!ch.textBeforePunct) throw new Error('戻せる文章がありません');
+        ch.text = ch.textBeforePunct; delete ch.textBeforePunct; saveWorks(works); return json(ch);
+      }
+      const cfg = getConfig();
+      if (cfg.base_url.includes('venice') && !cfg.api_key) throw new Error('APIキーが未設定です');
+      const before = ch.text, [nt, fixed, total] = await punctFix(before, cfg);
+      works = getWorks(); ch = findWork(works, wid).chapters.find(c => c.no === no);
+      if (!ch || ch.text !== before) throw new Error('整えている間に話が変わったので、保存をやめました');
+      if (fixed) { if (!ch.textBeforePunct) ch.textBeforePunct = before; ch.text = nt; saveWorks(works); }
+      return json({before: commaCount(before), after: commaCount(ch.text), fixed, total});
+    }
     if ((m = path.match(/^\/api\/works\/(\d+)\/chapters\/(\d+)$/))) {
       const works = getWorks(), w = findWork(works, +m[1]), ch = w.chapters.find(c => c.no === +m[2]);
       if (!ch) throw new Error('話が見つかりません');
-      if ('text' in body) ch.text = String(body.text).trim();
+      if ('text' in body) { if (String(body.text).trim() !== ch.text) delete ch.textBeforePunct; ch.text = String(body.text).trim(); }
       if ('summary' in body) ch.summary = String(body.summary).trim().slice(0, 300);
       if (body.endWeight !== undefined && body.endWeight !== null && body.endWeight !== '') ch.endWeight = round1(Number(body.endWeight));
       relinkWeights(w); saveWorks(works); return json({ok: true});
@@ -771,6 +834,7 @@ function chapterHtml(c,last){
  <details class="sum"><summary>あらすじ</summary>${esc(c.summary)}</details>
  <div class="txt">${bodyHtml(body)}</div>
  <div class="chtools"><button class="sub mini" onclick="editCh(${c.no})">✏️ 手直し</button>`+(last?`<button class="sub mini" onclick="gen(true)">🔄 作り直す</button>`:'')+
+ (c.textBeforePunct?`<button class="sub mini" onclick="punctUndo(${c.no})">↩ 読点を戻す</button>`:`<button class="sub mini" onclick="punctRun([${c.no}])">✨ 読点を整える</button>`)+
  `<button class="sub mini" onclick="exp1(${c.no})">💾 txt</button><button class="sub mini" onclick="delCh(${c.no})">🗑 削除</button></div></article>`}
 function navHtml(no,n,bottom){
  const prev=no>1?`<button class="sub" onclick="goCh(${no-1})">‹ 前の話</button>`:`<span></span>`;
@@ -804,7 +868,7 @@ const saveRow=extra=>`<p class="acts"><button onclick="saveWork()">設定を保�
 $('edit').innerHTML=`<div class="bar"><i style="width:${pct}%"></i></div><small>現在 ${curW(cur)}kg → 目標 ${s.targetWeight}kg（${pct.toFixed(0)}%）</small>${stageHtml(cur)}`+
 `<div class="tabs">`+TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" data-t="${k}" onclick="setTab('${k}')">${l}</button>`).join('')+`</div>`+
 pane('story',`<div class="who">${esc(s.heroineName||'（ヒロイン未設定）')}・${esc(s.age)}歳・${esc(s.height)}cm ／ 1話 +${esc(s.paceKg)}kg・約${esc(s.charsTarget)}字 ／ エロ度${esc(s.eroLevel)}</div>
-<p class="acts"><button onclick="gen(false)" id="genbtn" ${cur.generating?'disabled':''}>次の話を生成</button> <button class="stop" id="stopbtn" style="display:none" onclick="stopGen()">止める</button></p>
+<p class="acts"><button onclick="gen(false)" id="genbtn" ${cur.generating?'disabled':''}>次の話を生成</button> <button class="stop" id="stopbtn" style="display:none" onclick="stopGen()">止める</button>${cur.chapters.length?' <button class="sub" id="punctbtn" onclick="punctAll()">✨ 読点をまとめて整える</button>':''}</p>
 <div id="prog" ${cur.generating?'style="display:block"':''}><span id="progmsg">${cur.generating?'✍️ 裏で書いてるよ…できたらここに出るね':'生成中…'}</span><span id="sec"></span></div>
 <div id="live"></div>
 <div id="reader">${readerHtml()}</div>`)+
@@ -819,6 +883,23 @@ async function saveWork(){cur.settings=collect();await api('/api/works','POST',{
 async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,narrationStyle:'heroine'},chapters:[]});cur=null;await load();select(w.id)}
 function yui(){Object.assign(cur.settings,{title:'彼女の丸くなる理由',heroineName:'結衣',age:24,height:158,initialWeight:48.2,targetWeight:100,paceKg:4,eroLevel:4,ohoVoice:true,narrationStyle:'heroine'});cur.title='彼女の丸くなる理由';renderEdit()}
 async function delWork(){if(!confirm('作品を削除しますか？'))return;await api('/api/works/'+cur.id,'DELETE');cur=null;await load();$('edit').innerHTML='<p>削除しました</p>'}
+// ---- 読点を整える（内容はそのまま「、」だけ）
+function commaRate(t){return (String(t).match(/、/g)||[]).length/Math.max(1,(String(t).match(/。/g)||[]).length)}
+function punctAll(){if(busy)return;const list=cur.chapters.filter(c=>!c.textBeforePunct&&commaRate(c.text)>1.5).map(c=>c.no);
+ if(!list.length){alert('「、」が多すぎる話はなかったよ（1話ずつなら各話の下の「✨ 読点を整える」でできるよ）');return}
+ if(!confirm(`第${list.join('・')}話の「、」を整えます。\n内容はそのままで読点だけ直します（Veniceを少し使います。1話1分くらい）。\nあとで「↩ 読点を戻す」で元に戻せます。`))return;
+ punctRun(list)}
+async function punctRun(list){if(busy)return;if(tab!=='story')setTab('story');busy=true;
+ const p=$('prog'),msg=$('progmsg'),res=[];p.style.display='block';
+ document.querySelectorAll('#genbtn,#punctbtn').forEach(b=>b.disabled=true);
+ try{for(let i=0;i<list.length;i++){const no=list[i];msg.textContent=`✨ 第${no}話の「、」を整えてるよ…（${i+1}/${list.length}）`;
+   try{const d=await api(`/api/works/${cur.id}/punct/${no}`,'POST');
+    res.push(`第${no}話：「、」${d.before} → ${d.after}`+(d.fixed<d.total?`（${d.total}か所中${d.total-d.fixed}か所は、文章が変わりそうだったので元のまま）`:''))}
+   catch(e){res.push(`第${no}話：できなかった（${e.message}）`)}}}
+ finally{busy=false;p.style.display='none';msg.textContent='生成中…';await load()}
+ alert(res.join('\n'))}
+async function punctUndo(no){if(busy||!confirm('読点を整える前の文章に戻しますか？'))return;
+ try{await api(`/api/works/${cur.id}/punct/${no}/undo`,'POST');await load()}catch(e){alert('戻せませんでした: '+e.message)}}
 async function delCh(no){if(!confirm('この話を削除しますか？'))return;await api(`/api/works/${cur.id}/chapters/${no}`,'DELETE');setRead(Math.max(1,no-1));await load()}
 function exp1(no){NM.exportChapter(cur.id,no)}
 async function restoreBk(inp){const f=inp.files[0];inp.value='';if(!f)return;try{const n=await NM.restore(f);$('bk').close();await load();alert(n+'作品を読み込みました')}catch(e){alert('読み込めませんでした: '+e.message)}}
