@@ -653,6 +653,7 @@ async function route(method, path, body, signal) {
     if (path === '/api/config') return json(Object.assign(getConfig(), {models: MODELS}));
     if (path === '/api/templates') return json(loadJson(KEY.tpl, {}));
     if (path === '/api/favplays') return json(loadFavs());
+    if (path === '/api/favplays/defaults') return json(DEFAULT_FAVS);
     if (path === '/api/balance') return json(await getBalance(getConfig()));
   }
   if (method === 'POST') {
@@ -859,8 +860,8 @@ let myTpl={};
 // ---- 好きなプレイ（全作品共通）。体型の帯ごとに描き方を書き分ける
 const FAV_BANDS=['細身〜標準','ふっくら〜ぽっちゃり','太め〜肥満','重度の肥満〜超肥満'],FAV_BAND_OF_STAGE=[0,0,1,1,2,2,3,3];
 const STAGE_NAMES=['細身','標準','ふっくら','ぽっちゃり','太め','肥満','重度の肥満','超肥満'];
-let favs=[];
-async function loadFavs(){try{favs=await api('/api/favplays')}catch(e){favs=[]}}
+let favs=[],favDefs=[];
+async function loadFavs(){try{favs=await api('/api/favplays')}catch(e){favs=[]}try{favDefs=await api('/api/favplays/defaults')}catch(e){favDefs=[]}}
 function favCard(f,i){const nb=cur&&cur.stage?FAV_BAND_OF_STAGE[cur.stage.index]:-1;
  return `<div class="fav ${f.on?'':'off'}"><div class="fhead"><input type="checkbox" id="fv_on_${i}" ${f.on?'checked':''} style="width:auto" title="使う"><input type="text" id="fv_name_${i}" value="${esc(f.name)}" placeholder="プレイの名前">
  <select id="fv_ms_${i}" title="この体型から使う">`+STAGE_NAMES.map((n,j)=>`<option value="${j}" ${(+f.minStage||0)===j?'selected':''}>${j?n+'から':'いつでも'}</option>`).join('')+`</select>
@@ -868,7 +869,13 @@ function favCard(f,i){const nb=cur&&cur.stage?FAV_BAND_OF_STAGE[cur.stage.index]
  <label>どんなプレイか（体型に関係なく共通）</label><textarea id="fv_base_${i}">${esc(f.base)}</textarea>`+
  FAV_BANDS.map((b,j)=>`<label class="${j===nb?'now':''}">${b}のときの描き方（空ならAIが体型に合わせる）</label><textarea id="fv_b${j}_${i}">${esc((f.bands||[])[j]||'')}</textarea>`).join('')+`</div>`}
 function favListHtml(){return (favs.length?favs.map(favCard).join(''):'<p class="hint">まだ登録がありません。</p>')+
- `<p class="acts"><button class="sub" onclick="favAdd()">＋ プレイを追加</button> <button onclick="favSave()">好きなプレイを保存</button></p>`}
+ `<p class="acts"><button class="sub" onclick="favAdd()">＋ 空のプレイを追加</button> <select onchange="favAddTpl(this)" style="width:auto"><option value="">＋ テンプレから追加…</option>`+
+ favDefs.map((d,i)=>`<option value="${i}">${esc(d.name)}${favs.some(f=>f.name===d.name)?'（登録済み）':''}</option>`).join('')+
+ `</select> <button onclick="favSave()">好きなプレイを保存</button></p>`}
+function favAddTpl(sel){const d=favDefs[+sel.value];sel.value='';if(!d)return;favRead();
+ if(favs.some(f=>f.name===d.name)&&!confirm(`「${d.name}」はもう登録されています。もう1つ追加しますか？`))return;
+ favs.push(JSON.parse(JSON.stringify(d)));favRedraw();
+ const el=$('fv_name_'+(favs.length-1));if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
 function favRead(){favs=favs.map((f,i)=>$('fv_name_'+i)?{name:$('fv_name_'+i).value,on:$('fv_on_'+i).checked,minStage:+$('fv_ms_'+i).value,
  base:$('fv_base_'+i).value,bands:[0,1,2,3].map(j=>$(`fv_b${j}_${i}`).value)}:f)}
 function favRedraw(){$('favlist').innerHTML=favListHtml()}
@@ -881,7 +888,7 @@ function favPaneHtml(s,saveRow){const m=s.playMode||'rotate',st=cur.stage;
  <option value="rotate" ${m==='rotate'?'selected':''}>おまかせ（毎回いろんな体位・前戯を回す）</option>
  <option value="mix" ${m==='mix'?'selected':''}>好きなプレイ中心＋いろんな体位も混ぜる</option>
  <option value="fav" ${m==='fav'?'selected':''}>好きなプレイだけ（毎話2つずつ組み合わせる）</option></select>
- <p class="favhint">エロ度3以上のときに使われます。登録したプレイを話ごとに順番に回し、ヒロインの今の体型（いまは「${esc(st?st.name:'')}」＝<b>${st?FAV_BANDS[FAV_BAND_OF_STAGE[st.index]]:''}</b>）の描き方を渡します。<br>
+ <p class="favhint">追加・削除・書き換えのあとは「好きなプレイを保存」を押してね。消した初期プレイも「テンプレから追加」で戻せます。<br>エロ度3以上のときに使われます。登録したプレイを話ごとに順番に回し、ヒロインの今の体型（いまは「${esc(st?st.name:'')}」＝<b>${st?FAV_BANDS[FAV_BAND_OF_STAGE[st.index]]:''}</b>）の描き方を渡します。<br>
  好きなプレイの登録は全作品で共通です。「この体型から使う」で、太ってから解禁するプレイも作れます。</p>`+saveRow+
  `<h3 style="margin-top:18px">💕 好きなプレイの登録</h3><div id="favlist">${favListHtml()}</div>`}
 async function loadTpl(){try{myTpl=await api('/api/templates')}catch(e){myTpl={}}}
