@@ -282,14 +282,22 @@ const v = x => (x === undefined || x === null) ? '' : x;
 const PLAN_MAX = 2000;
 const cleanPlan = p => String(p || '').trim().slice(0, PLAN_MAX);
 const planBlock = plan => plan ? '【この話の展開メモ（作者の希望）】この流れに沿って書くこと。メモに書かれていない部分は自由に補ってよい。【今回のプレイ】【体重の進め方】などと食い違うときは、このメモを優先する。\n' + plan : '';
+// ---------------------------------------------------------------- 「腹」→「おなか」（app.py の onaka と同じ）
+const ONAKA_RULE = "おなかは必ずひらがなで「おなか」と書く（ヒロインの台詞・語り・地の文すべて）。「腹」一文字や「お腹」とは書かない（例：「腹を撫でる」→「おなかを撫でる」）。三段腹・下腹・脇腹・満腹のような熟語はそのまま使ってよい。";
+const ONAKA_SUBS = [
+  [/お腹/g, 'おなか'], [/(?<![一-鿿々])腹の底/g, 'おなかの奥'],
+  [/(?<![一-鿿々])腹が減っ/g, 'おなかがすい'], [/(?<![一-鿿々])腹減っ/g, 'おなかすい'], [/(?<![一-鿿々])腹が減る/g, 'おなかがすく'],
+  [/(?<![一-鿿々])腹(?![一-鿿々ぺペ])(?!が立|を立|を括|をくく|を割|に据|が据|を決|をき|の虫|を探|を肥|を切|が黒|を痛)/g, 'おなか'],
+];
+function onaka(text) { for (const [r, b] of ONAKA_SUBS) text = text.replace(r, b); return text; }
 function buildMessages(work, plan = '', favs = null) {
   if (favs === null) favs = loadFavs();
   const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1, n = charsTarget(s);
   const summaries = chapters.map(c => `第${c.no}話 (${c.startWeight}→${c.endWeight}kg): ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
   const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-800) : '';
   const style = (s.narrationStyle || 'heroine') === 'heroine'
-    ? '文体はヒロイン一人称（朗読向け）：地の文はすべてヒロインの「私」による状況説明と独白。台詞は基本ヒロインのものとし、相手の言動はヒロインの語りを通して伝える（相手の直接の台詞は最小限）。体重や体の変化もヒロイン自身が実況・感想として語る。一文を短くし、改行を多めに。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「カイの、手が、腹を、揉んだ。」→良い例：「カイの手が腹を揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。'
-    : '文体は三人称小説形式。地の文と台詞を使い分ける。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「カイの、手が、腹を、揉んだ。」→良い例：「カイの手が腹を揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。';
+    ? '文体はヒロイン一人称（朗読向け）：地の文はすべてヒロインの「私」による状況説明と独白。台詞は基本ヒロインのものとし、相手の言動はヒロインの語りを通して伝える（相手の直接の台詞は最小限）。体重や体の変化もヒロイン自身が実況・感想として語る。一文を短くし、改行を多めに。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「カイの、手が、おなかを、揉んだ。」→良い例：「カイの手がおなかを揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。'
+    : '文体は三人称小説形式。地の文と台詞を使い分ける。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「カイの、手が、おなかを、揉んだ。」→良い例：「カイの手がおなかを揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。';
   const system = `あなたは成人向け小説の作家です。以下の設定に厳密に従い、第${nextNo}話を書いてください。全員成人です。ヒロインは成人女性として描き、高校・中学などの学校生活や授業、学生服など未成年を連想させる描写はしないこと。
 
 【ヒロイン】${v(s.heroineName)} / ${v(s.age)}歳 / ${v(s.height)}cm / 性格: ${v(s.personality)} / 口調: ${v(s.speechStyle)}
@@ -323,7 +331,8 @@ ${planBlock(plan)}
 ---
 体重: XX.Xkg
 あらすじ: （この話の要約を150字以内で）`;
-  return [{role: 'system', content: system}, {role: 'user', content: `第${nextNo}話を書いてください。現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。${eroUser(parseInt(s.eroLevel || 0), s.partner)}${plan ? '展開メモの流れに沿って書いてください。' : ''}`}];
+  const sys2 = onaka(system).replace('【文体】', `【おなかの呼び方】${ONAKA_RULE}\n【文体】`);
+  return [{role: 'system', content: sys2}, {role: 'user', content: onaka(`第${nextNo}話を書いてください。現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。${eroUser(parseInt(s.eroLevel || 0), s.partner)}${plan ? '展開メモの流れに沿って書いてください。' : ''}`)}];
 }
 const CONTINUE_PROMPT = '出力が途中で切れました。直前の文の続きから、前の文章をくり返さずにそのまま書き続けてください。本文を書き終えたら、最後に区切り線と管理情報（体重・あらすじ）を付けてください。';
 
@@ -507,7 +516,7 @@ function parseResult(raw, work) {
   if (weight === null) weight = cur + pace / 2;
   weight = Math.max(cur, Math.min(weight, cur + pace * 1.15, target > cur ? target : weight));
   if (!summary) summary = text.replace(/\s+/g, ' ').slice(0, 150);
-  return {no: chapters.length + 1, text, startWeight: cur, endWeight: round1(weight), summary};
+  return {no: chapters.length + 1, text: onaka(text), startWeight: cur, endWeight: round1(weight), summary: onaka(summary)};
 }
 function relinkWeights(work) {
   let prev = Number(work.settings.initialWeight);
@@ -597,7 +606,7 @@ async function getBalance(cfg) {
 // ---------------------------------------------------------------- 画面側の fetch('/api/...') を受ける
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), {status, headers: {'Content-Type': 'application/json'}});
 // ---------------------------------------------------------------- 読点を整える（PC版 punct_fix と同じ）
-const PUNCT_PROMPT = "あなたは日本語の校正者です。渡された小説の文章の、読点（、）の打ち方だけを整えてください。\n・単語や文節ごとに打たれた余計な読点を消す。読点は一文に多くても2つまで、自然な息継ぎの位置だけに残す。（例：「カイの、手が、腹を、揉んだ。」→「カイの手が腹を揉んだ。」）\n・喘ぎ声や途切れる台詞で読点が続くところは、読点を消してつなげるか、読点を「……」や全角スペースに置き換える。（例：「……は、ぃ、っ、あ、来る、来ます、っ」→「……はぃっ　あ……来る、来ますっ」）\n・読点以外の文字（言葉・台詞・句点・改行・♡・゛・記号）は一文字も変えない。言い換え・追加・削除・要約は禁止。\n・出力は整えた文章だけ。説明・前置き・かぎ括弧の外の注釈は書かない。";
+const PUNCT_PROMPT = "あなたは日本語の校正者です。渡された小説の文章の、読点（、）の打ち方だけを整えてください。\n・単語や文節ごとに打たれた余計な読点を消す。読点は一文に多くても2つまで、自然な息継ぎの位置だけに残す。（例：「カイの、手が、おなかを、揉んだ。」→「カイの手がおなかを揉んだ。」）\n・喘ぎ声や途切れる台詞で読点が続くところは、読点を消してつなげるか、読点を「……」や全角スペースに置き換える。（例：「……は、ぃ、っ、あ、来る、来ます、っ」→「……はぃっ　あ……来る、来ますっ」）\n・読点以外の文字（言葉・台詞・句点・改行・♡・゛・記号）は一文字も変えない。言い換え・追加・削除・要約は禁止。\n・出力は整えた文章だけ。説明・前置き・かぎ括弧の外の注釈は書かない。";
 const PUNCT_CHUNK = 1500;
 const PUNCT_IGNORE = /[、，,\s　…‥・―─—\-]/g;
 function editWithin(a, b, k) {
@@ -776,7 +785,7 @@ window.NM = {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 // テスト用
-window.NM._test = {DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
+window.NM._test = {onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
 })();
 
 </script>
