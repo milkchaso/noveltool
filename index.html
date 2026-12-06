@@ -154,6 +154,31 @@ function stageInfo(weight, cm) {
   if (limit !== null) { info.next_name = STAGES[i + 1][1]; info.next_weight = Math.ceil(limit * h * h * 10 + 1e-9) / 10; }
   return info;
 }
+
+// ---------------------------------------------------------------- 体脂肪率で細かく分けた体つき（app.py と同じ）
+const FAT_LEVELS = [[20, "細く締まった体", "肋骨や腰骨がうっすら浮き、お腹は平らかややくぼんでいる。つまめる肉はほとんどない。胸は小ぶりで、立つと太もも同士の間にすき間がある。", "抱くと骨ばった軽さ。行為中もお腹は平らなままで、相手に当たるのは腰骨や太もも。", "お腹が揺れる・お腹が相手に当たる・段ができる・肉が波打つ・二重顎"], [24, "ほっそりした標準", "お腹は平ら。へその下をつまむと薄く肉がつまめる程度。食べすぎた直後だけ胃のあたりがぽこっと張るが、時間がたてば戻る。太ももの内側がわずかに触れ合う。", "抱き心地は細くしなやか。行為中もお腹は平らなままで、相手の体に当たるのは腰骨や太もも。", "お腹が揺れる・お腹が相手に当たる・段ができる・肉が波打つ・二重顎（満腹直後の一時的な張りだけは書いてよい）"], [27, "やわらかな標準", "体の線が少し丸くなる。下腹をつまむと指一本ぶんの肉。座ってかがむと、へその上に薄いしわが寄る。二の腕の内側と太ももがやわらかくなる。服のサイズはまだ変わらない。", "抱くとふにっとやわらかいが、見た目はまだ「太った」とは言えない。行為中、お腹はわずかに柔らかく動くだけ。", "お腹が前に出る・揺れる・相手に当たる・段・垂れる"], [30, "ふっくらしかけ", "下腹がゆるく丸みを帯び、ジーンズのウエストの上にうっすら乗る。頬がふっくらする。座るとお腹に浅い段が一本できる。ブラがきつくなり、胸が少し大きくなる。", "腰を振ると下腹と胸がわずかに遅れて揺れる。密着すると下腹が相手にやわらかく触れる。", "お腹が大きく揺れる・垂れる・段が二つ以上・相手を押しつぶす"], [33, "ふっくら", "下腹がはっきり丸く、横から見てぽっこり出ている。ウエストのくびれが浅くなり、歩くと太ももが擦れ始める。腕を振ると二の腕が揺れる。", "下腹の丸みが相手の体にふにっと当たる。突かれると下腹と胸が揺れる。", "お腹が垂れる・太ももに乗る・息切れで動けない"], [36, "ぽっちゃり", "お腹全体が前に出て、座ると段が一本くっきり乗る。お尻と太ももがむっちりし、二の腕がたぷたぷ揺れる。顎の下に少し肉がつく。階段で息が上がる。", "抱きつくとお腹が先に相手に当たる。腰を振るたびにお腹がたぷっと揺れる。", "お腹が垂れて太ももを覆う・二重顎がはっきり出る・歩くのがつらい"], [39, "ぽっちゃり〜太め", "お腹が二段になり、ズボンの上に乗っかる。脇腹と背中にも肉が乗り、ブラの線で段ができる。太ももがぴったりくっつき、擦れて赤くなる。顔が丸くなり、二重顎の気配が出る。", "正面から抱き合うとお腹がつかえる。騎乗位ではお腹が相手の下腹に乗る。", "お腹が膝のほうまで垂れる・自力で立ち上がりにくい"], [42, "太め", "お腹がせり出して足元が見えにくい。立つと下腹が少し垂れ、座ると太ももに乗る。二重顎。腕を下ろすと脇の肉に当たる。少し歩くだけで汗ばむ。", "肉と肉がぶつかる音が立つ。お腹を持ち上げないとつながりにくい。", "お腹が膝まで垂れる・よちよちとしか歩けない"], [46, "肥満", "下腹がエプロンのように垂れて太ももの付け根を覆う。三段腹。二の腕で袖がぱんぱんになる。座ると椅子がきしみ、普通の店の服はほとんど入らない。", "上に乗ると相手が重さに息を詰める。垂れたお腹を持ち上げてつながる。", "まったく歩けない・ベッドから出られない"], [50, "大きな肥満", "お腹が太ももの半ばまで垂れ、腕が体の横にぴったりつかない。立ち上がるのに勢いが要り、靴下を自分で履くのが一苦労。狭い所は通れない。", "相手は肉に埋もれ、相手の腕はヒロインの背中まで回らない。", ""], [55, "重度の肥満", "お腹が膝近くまで垂れ、座ると座面からあふれる。数十歩で息が切れ、よちよち歩きになる。全身の肉が段になる。", "体を揺するだけで全身の肉が波打ち、重みだけで相手を押さえ込める。", ""], [null, "超肥満", "体じゅうが脂肪に埋まり、歩けるのは短い距離だけ。寝返りにも一苦労する。息をするだけで肉が揺れ、着られるのは特注の服だけ。", "相手を肉でまるごと包み込み、身動きをとれなくする。", ""]];
+const SIZES = [[64, "S"], [70, "M"], [77, "L"], [85, "LL"], [93, "3L"], [101, "4L"], [109, "5L"], [117, "6L"], [125, "7L"], [null, "8L以上・特注"]];
+const SLIM_FAT = 3;
+const SLIM_SENSUAL = {"太っていく体そのものを官能の中心に置く：指が沈む柔らかさ、歩くたびの揺れ、肉と肉が触れ合う感触、服の締め付けとそこから解放される感覚。": "まだ細い体の官能を描く：細い腰、平らなお腹、触れられる肌の感触、食べたあと一時的に張るお腹、少しずつやわらかくなっていく変化。これから肉がつく予感は描いてよいが、今ある以上の肉は書かない。", "太った体ならではの快感を混ぜる：重みで深く入る、揺れるお腹を掴まれる、肉と肉がぶつかる音、汗ばんで張りつく肌、満腹のお腹を押されながら突かれる苦しさと快感。": "体型ならではの快感は、今の体型で起きる範囲だけ書く。まだ細いので、お腹の揺れや肉のぶつかり合いは書かない（満腹で張ったお腹を押されながら突かれる苦しさ、汗ばんで張りつく肌などは書いてよい）。"};
+const fnum = (x, d = 0) => { const n = parseFloat(x); return Number.isFinite(n) ? n : d; };
+const fatEst = (w, cm, age) => 1.2 * bmiOf(w, cm) + 0.23 * (fnum(age, 24) || 24) - 5.4;
+function bodyStats(s, weight) {
+  const height = fnum(s.height, 158) || 158;
+  let fat = fatEst(weight, height, s.age);
+  const given = fnum(s.bodyFat);
+  if (given > 0) fat += given - fatEst(fnum(s.initialWeight, weight) || weight, height, s.age);
+  fat = Math.max(8, Math.min(fat, 70));
+  const i = FAT_LEVELS.findIndex(lv => lv[0] === null || fat < lv[0]);
+  const waist = (61 + 2.4 * (bmiOf(weight, height) - 19)) * Math.max(height, 100) / 158;
+  const size = SIZES.find(([lim]) => lim === null || waist < lim)[1];
+  return {fat: round1(fat), fat_index: i, fat_name: FAT_LEVELS[i][1], waist: Math.round(waist), size};
+}
+function fatLines(st, head) {
+  const lv = FAT_LEVELS[st.fat_index];
+  const out = [`${head}体脂肪率 約${st.fat}%・ウエスト 約${st.waist}cm（現代の服なら${st.size}サイズ）「${lv[1]}」`, `　見た目：${lv[2]}`, `　触れ合うと：${lv[3]}`];
+  if (lv[4]) out.push(`　まだ書かないこと：${lv[4]}`);
+  return out;
+}
 const currentWeight = w => (w.chapters && w.chapters.length) ? w.chapters[w.chapters.length - 1].endWeight : Number(w.settings.initialWeight);
 
 // ---------------------------------------------------------------- プロンプト
@@ -180,8 +205,8 @@ const SENSUAL_GUIDE = [
   [4, '直接的な語彙や擬音も遠慮なく使い、体の部位や感触を具体的に書く。'],
   [5, '露骨さを抑えず、事後の余韻（体の重さ、満たされた感覚、まどろみ）まで書き切る。'],
 ];
-function sensualBlock(level) {
-  const lines = SENSUAL_GUIDE.filter(([lv]) => level >= lv).map(([, t]) => '・' + t);
+function sensualBlock(level, slim = false) {
+  const lines = SENSUAL_GUIDE.filter(([lv]) => level >= lv).map(([, t]) => '・' + (slim && SLIM_SENSUAL[t] || t));
   lines.push(level === 0 ? '・性的な行為の描写はしない。' : `・官能的にじっくり描く場面を、話の中に少なくとも${level < 3 ? 1 : 2}つ作る。`);
   return lines.join('\n');
 }
@@ -270,7 +295,15 @@ function paceBlock(s, cur) {
 }
 function bodyBlock(s, cur) {
   const height = Number(s.height || 158), pace = Number(s.paceKg || 4), now = stageInfo(cur, height);
-  const lines = [`現在 ${cur}kg・BMI ${now.bmi}「${now.name}」の段階：${now.desc}`, 'この段階の体の重さ・動きにくさ・服の窮屈さを、具体的な場面で描くこと。'];
+  const st = bodyStats(s, cur), end = bodyStats(s, goalWeight(s, cur));
+  const lines = [`現在 ${cur}kg・BMI ${now.bmi}「${now.name}」の段階：${now.desc}`, ...fatLines(st, '【細かい体つき】')];
+  if (end.fat_index !== st.fat_index) {
+    lines.push(...fatLines(end, `【話の終わり（${num(goalWeight(s, cur))}kg）ごろ】`));
+    lines.push('　体重が増えるにつれて、上の体つきから下の体つきへ少しずつ移っていく様子を描く。');
+  }
+  lines.push('この体つきの重さ・動きにくさ・服の窮屈さを、具体的な場面で描くこと。体位・前戯・好きなプレイ・官能表現の説明にある' +
+    'お腹の揺れや肉の当たり方などが今の体つきと食い違うときは、必ず今の体つきを優先し、まだ無い肉は書かない。' +
+    '体重測定の場面では、体脂肪率やウエストの数字を出してもよい（世界観に体組成計やメジャーが無ければ省く）。');
   if (now.next_weight !== null && cur + pace >= now.next_weight) {
     const nxt = STAGES[now.index + 1];
     lines.push(`この話の中で ${now.next_weight}kg を越えると「${nxt[1]}」の段階に入る：${nxt[2]}　越えた場合は、その境目の変化（できていたことができなくなる等）をはっきり描くこと。`);
@@ -314,7 +347,7 @@ ${bodyBlock(s, cur)}
 【心境変化】${v(s.mindset)}
 【エロ度】${parseInt(s.eroLevel || 0)}/5：${ERO_TEXT[parseInt(s.eroLevel || 0)] || ''}
 【官能表現の書き方】
-${sensualBlock(parseInt(s.eroLevel || 0))}
+${sensualBlock(parseInt(s.eroLevel || 0), bodyStats(s, cur).fat_index < SLIM_FAT)}
 【官能の味付け】${s.sensualNotes || '（おまかせ）'}
 【おほ声】${s.ohoVoice ? OHO_TEXT : OHO_NO_TEXT}
 【今回のプレイ】${favPlayBlock(parseInt(s.eroLevel || 0), nextNo, s, cur, favs) || playBlock(parseInt(s.eroLevel || 0), nextNo)}
@@ -656,7 +689,7 @@ async function punctFix(text, cfg) {
 const commaCount = t => (t.match(/、/g) || []).length;
 const needsPunct = (settings, text) => settings.autoPunct !== false && commaCount(text) > 1.2 * Math.max(1, (text.match(/。/g) || []).length);
 function worksForClient() {
-  return getWorks().map(w => Object.assign(w, {stage: stageInfo(currentWeight(w), Number(w.settings.height || 158)), generating: GENERATING.has(w.id)}));
+  return getWorks().map(w => Object.assign(w, {stage: Object.assign(stageInfo(currentWeight(w), Number(w.settings.height || 158)), bodyStats(w.settings, currentWeight(w))), generating: GENERATING.has(w.id)}));
 }
 async function route(method, path, body, signal) {
   let m;
@@ -788,7 +821,7 @@ window.NM = {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 // テスト用
-window.NM._test = {onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
+window.NM._test = {bodyStats, onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
 })();
 
 </script>
@@ -805,8 +838,8 @@ function renderList(){$('works').innerHTML=works.map(w=>`<div class="w ${cur&&cu
 function curW(w){return w.chapters.length?w.chapters[w.chapters.length-1].endWeight:w.settings.initialWeight}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function select(id){if(busy)return;cur=works.find(w=>w.id===id);editing=null;readNo=null;document.body.classList.remove('focus');tab=cur.chapters.length?'story':'chara';renderList();renderEdit()}
-const F=[['title','タイトル','t'],['heroineName','ヒロイン名','t'],['age','年齢','n'],['height','身長cm','n'],['personality','性格','t'],['speechStyle','口調','t'],['partner','相手','t'],['world','世界観・舞台','a'],['storyline','物語の筋','a'],['initialWeight','初期体重kg','n'],['targetWeight','目標体重kg','n'],['paceKg','1話の増加ペースkg','n'],['charsTarget','1話の目標字数','n'],['method','太らせ方','a'],['focusParts','重視部位','t'],['mindset','心境変化','a'],['situations','シチュエーション','a'],['sensualNotes','官能の味付け（好きなプレイ・雰囲気）','a'],['ngItems','NG項目','a']];
-const NUMS=['age','height','initialWeight','targetWeight','paceKg','charsTarget'];
+const F=[['title','タイトル','t'],['heroineName','ヒロイン名','t'],['age','年齢','n'],['height','身長cm','n'],['personality','性格','t'],['speechStyle','口調','t'],['partner','相手','t'],['world','世界観・舞台','a'],['storyline','物語の筋','a'],['initialWeight','初期体重kg','n'],['bodyFat','初期の体脂肪率%（空欄なら身長・体重・年齢から推定）','n'],['targetWeight','目標体重kg','n'],['paceKg','1話の増加ペースkg','n'],['charsTarget','1話の目標字数','n'],['method','太らせ方','a'],['focusParts','重視部位','t'],['mindset','心境変化','a'],['situations','シチュエーション','a'],['sensualNotes','官能の味付け（好きなプレイ・雰囲気）','a'],['ngItems','NG項目','a']];
+const NUMS=['age','height','initialWeight','bodyFat','targetWeight','paceKg','charsTarget'];
 // 定番テンプレ。mode: set=置き換え / add=「、」でつなげて足す
 const TPL={
  world:{mode:'set',items:[["現代日本の日常", "現代日本の街での日常。"], ["丘の上の修道院", "人里離れた丘の上の小さな修道院。質素と節制を尊ぶ戒律があり、食事は祈りのあとに皆でとる。体重は礼拝堂の古い秤で量る。"], ["街の教会（現代）", "現代日本の街なかにある小さな教会。日曜のミサのあとには信者さんたちのお茶会があり、手作りのお菓子が毎週たくさん集まる。"], ["剣と魔法の異世界・神殿", "剣と魔法の異世界。豊かな体は大地の恵みの象徴とされ、神殿の聖女は豊穣の儀式のために食べて肥えることが務めとされている。体重は神殿の天秤で量る。"], ["異世界の港町", "中世風の異世界の港町。魔物の肉やスパイスの効いた料理が名物で、この世界ではふくよかな女性ほど豊かで美しいとされる。体重は市場の大きな天秤で量る。"], ["エルフと人間の世界", "エルフと人間が暮らす異世界。森のエルフは細身で質素な食事が当たり前だが、人間の村の料理は濃くて甘い。体重は宿屋の粉袋用の秤で量る。"], ["魔王城", "魔王が支配する異世界の城。捕らえた敵を美食で堕落させるのが魔王軍のやり方。体重は城の地下の古い天秤で量る。"], ["異世界の貴族のお屋敷", "剣と魔法の異世界にある貴族のお屋敷。毎晩のように晩餐会が開かれ、甘いデザートとワインが尽きない。体重は厨房の大きな秤で量る。"], ["獣人の暮らす異世界", "獣人と人間が暮らす異世界の村。獣人たちは冬に備えてたっぷり食べて肥えるのが当たり前で、秋の収穫祭は何日も続く。"], ["大食い配信の現代", "現代日本。動画配信サイトで大食い配信が人気の時代。配信部屋には大量の料理と、リスナーから届く差し入れが積み上がる。"], ["お屋敷（現代）", "郊外の大きなお屋敷。ヒロインは住み込みのメイドとして働いている。ご主人様は料理好きで、夜ごと厨房に立つ。"], ["温泉旅館", "山あいの老舗温泉旅館。豪華な会席料理と甘味が名物で、仕事のあとは賄いを食べて湯に浸かる毎日。"], ["都会のオフィス", "現代日本の都会のオフィス。残業続きの部署で、夜食とコンビニスイーツが欠かせない。"], ["魔族がひそむ現代", "人間界に魔族がこっそり暮らす現代日本。サキュバスは人の精気の代わりに、愛情を込めた料理でも力を得られる。"], ["ダンジョンのある異世界", "剣と魔法の異世界。ダンジョンで見つかる宝の中には、身につけると外せない呪いの品が混じっている。"], ["山奥の研究所", "現代日本。人里離れた研究所で、新しい栄養剤の長期治験が行われている。被験者は個室で暮らし、毎日決まった量を食べて計測される。"], ["郊外の住宅地", "現代日本の郊外の住宅地。夫は遠くに単身赴任中で、ヒロインは一軒家で一人暮らし同然。"], ["雪に閉ざされた山小屋", "大雪で麓との道が閉ざされた山小屋。食料だけはたっぷりあり、やることは食べて暖まることくらい。"], ["南の島のリゾート", "南の島のリゾートホテル。食べ放題のビュッフェとカクテルが一日中楽しめ、毎日水着で過ごす。"]]},
@@ -936,7 +969,7 @@ async function delTpl(k){const mine=myTpl[k]||[];if(!mine.length)return;
  const list=mine.map((x,i)=>`${i+1}: ${x.name}`).join('\n');const n=prompt('削除するマイテンプレの番号\n'+list);if(!n)return;
  const x=mine[+n-1];if(!x){alert('番号が違うよ');return}if(!confirm(`「${x.name}」を削除しますか？`))return;
  const s=collect();myTpl=await api('/api/templates/delete','POST',{field:k,name:x.name});cur.settings=s;renderEdit()}
-function stageHtml(w){const st=w.stage;return `<div class="stage">体型：<b>${esc(st.name)}</b>（BMI ${st.bmi}）`+(st.next_weight?` <small>→ ${st.next_weight}kg で「${esc(st.next_name)}」</small>`:'')+`</div>`}
+function stageHtml(w){const st=w.stage;return `<div class="stage">体型：<b>${esc(st.name)}</b>（BMI ${st.bmi}）`+(st.fat?` ／ 体脂肪率 約${st.fat}%・ウエスト約${st.waist}cm（${esc(st.size)}）<small>「${esc(st.fat_name)}」</small>`:'')+(st.next_weight?` <small>→ ${st.next_weight}kg で「${esc(st.next_name)}」</small>`:'')+`</div>`}
 // ---- リーダー：1話ずつ表示し、前後に移動する。読んでいる話と文字の好みはこの端末に覚える
 let readNo=null;
 const RP_KEY='nm_reader';
@@ -988,7 +1021,7 @@ function toggleFocus(){document.body.classList.toggle('focus');if(document.body.
 // 編集画面はタブで分ける（お話／キャラ／体重・長さ／展開・文体）。入力欄は全部DOMに置いたまま表示だけ切り替える
 let tab='story';
 const TABS=[['story','📖 お話'],['chara','👤 キャラ'],['weight','⚖️ 体重・長さ'],['plot','🎬 展開・文体'],['play','💕 好きなプレイ']];
-const TAB_FIELDS={chara:['title','heroineName','age','height','personality','speechStyle','partner'],weight:['initialWeight','targetWeight','paceKg','charsTarget'],plot:['world','storyline','method','focusParts','mindset','situations','sensualNotes','ngItems']};
+const TAB_FIELDS={chara:['title','heroineName','age','height','personality','speechStyle','partner'],weight:['initialWeight','bodyFat','targetWeight','paceKg','charsTarget'],plot:['world','storyline','method','focusParts','mindset','situations','sensualNotes','ngItems']};
 function fieldHtml(k){const s=cur.settings;const t=F.find(f=>f[0]===k);
  return `<label>${t[1]}</label>`+(t[2]==='a'?`<textarea id="f_${k}">${esc(s[k])}</textarea>`:`<input id="f_${k}" value="${esc(s[k])}" ${t[2]==='n'?'inputmode="decimal"':''}>`)+tplHtml(k)}
 function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
