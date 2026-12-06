@@ -290,6 +290,7 @@ const ONAKA_SUBS = [
   [/(?<![一-鿿々])腹(?![一-鿿々ぺペ])(?!が立|を立|を括|をくく|を割|に据|が据|を決|をき|の虫|を探|を肥|を切|が黒|を痛)/g, 'おなか'],
 ];
 function onaka(text) { for (const [r, b] of ONAKA_SUBS) text = text.replace(r, b); return text; }
+const WORLD_NOTE = "（この世界観に合わせて、道具・食べ物・服・言葉づかいを選ぶ。世界観に合わない物は出さず、体重測定もその世界にある秤などで行う）";
 function buildMessages(work, plan = '', favs = null) {
   if (favs === null) favs = loadFavs();
   const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1, n = charsTarget(s);
@@ -302,6 +303,8 @@ function buildMessages(work, plan = '', favs = null) {
 
 【ヒロイン】${v(s.heroineName)} / ${v(s.age)}歳 / ${v(s.height)}cm / 性格: ${v(s.personality)} / 口調: ${v(s.speechStyle)}
 【相手】${v(s.partner)}
+【世界観・舞台】${String(s.world || '').trim() ? String(s.world || '').trim() + WORLD_NOTE : '現代日本（指定なし）'}
+【物語の筋】${s.storyline || '（おまかせ）'}
 【体重】開始 ${v(s.initialWeight)}kg → 目標 ${v(s.targetWeight)}kg / 現在 ${cur}kg / この話の終わり ${num(goalWeight(s, cur))}kg
 【体重の進め方】${paceBlock(s, cur)}
 【今の体型】
@@ -802,10 +805,12 @@ function renderList(){$('works').innerHTML=works.map(w=>`<div class="w ${cur&&cu
 function curW(w){return w.chapters.length?w.chapters[w.chapters.length-1].endWeight:w.settings.initialWeight}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function select(id){if(busy)return;cur=works.find(w=>w.id===id);editing=null;readNo=null;document.body.classList.remove('focus');tab=cur.chapters.length?'story':'chara';renderList();renderEdit()}
-const F=[['title','タイトル','t'],['heroineName','ヒロイン名','t'],['age','年齢','n'],['height','身長cm','n'],['personality','性格','t'],['speechStyle','口調','t'],['partner','相手','t'],['initialWeight','初期体重kg','n'],['targetWeight','目標体重kg','n'],['paceKg','1話の増加ペースkg','n'],['charsTarget','1話の目標字数','n'],['method','太らせ方','a'],['focusParts','重視部位','t'],['mindset','心境変化','a'],['situations','シチュエーション','a'],['sensualNotes','官能の味付け（好きなプレイ・雰囲気）','a'],['ngItems','NG項目','a']];
+const F=[['title','タイトル','t'],['heroineName','ヒロイン名','t'],['age','年齢','n'],['height','身長cm','n'],['personality','性格','t'],['speechStyle','口調','t'],['partner','相手','t'],['world','世界観・舞台','a'],['storyline','物語の筋','a'],['initialWeight','初期体重kg','n'],['targetWeight','目標体重kg','n'],['paceKg','1話の増加ペースkg','n'],['charsTarget','1話の目標字数','n'],['method','太らせ方','a'],['focusParts','重視部位','t'],['mindset','心境変化','a'],['situations','シチュエーション','a'],['sensualNotes','官能の味付け（好きなプレイ・雰囲気）','a'],['ngItems','NG項目','a']];
 const NUMS=['age','height','initialWeight','targetWeight','paceKg','charsTarget'];
 // 定番テンプレ。mode: set=置き換え / add=「、」でつなげて足す
 const TPL={
+ world:{mode:'set',items:[["現代日本の日常", "現代日本の街での日常。"], ["丘の上の修道院", "人里離れた丘の上の小さな修道院。質素と節制を尊ぶ戒律があり、食事は祈りのあとに皆でとる。体重は礼拝堂の古い秤で量る。"], ["街の教会（現代）", "現代日本の街なかにある小さな教会。日曜のミサのあとには信者さんたちのお茶会があり、手作りのお菓子が毎週たくさん集まる。"], ["剣と魔法の異世界・神殿", "剣と魔法の異世界。豊かな体は大地の恵みの象徴とされ、神殿の聖女は豊穣の儀式のために食べて肥えることが務めとされている。体重は神殿の天秤で量る。"], ["異世界の港町", "中世風の異世界の港町。魔物の肉やスパイスの効いた料理が名物で、この世界ではふくよかな女性ほど豊かで美しいとされる。体重は市場の大きな天秤で量る。"], ["エルフと人間の世界", "エルフと人間が暮らす異世界。森のエルフは細身で質素な食事が当たり前だが、人間の村の料理は濃くて甘い。体重は宿屋の粉袋用の秤で量る。"], ["魔王城", "魔王が支配する異世界の城。捕らえた敵を美食で堕落させるのが魔王軍のやり方。体重は城の地下の古い天秤で量る。"], ["異世界の貴族のお屋敷", "剣と魔法の異世界にある貴族のお屋敷。毎晩のように晩餐会が開かれ、甘いデザートとワインが尽きない。体重は厨房の大きな秤で量る。"], ["獣人の暮らす異世界", "獣人と人間が暮らす異世界の村。獣人たちは冬に備えてたっぷり食べて肥えるのが当たり前で、秋の収穫祭は何日も続く。"]]},
+ storyline:{mode:'set',items:[["禁断の関係に溺れる", "立場上許されない相手との関係を隠しながら、食べて太るほどに想いと快楽に溺れていく。"], ["役目として太る", "その世界の習わしや役目のために太ることを求められ、務めのはずが自分の欲望に変わっていく。"], ["堕落していく", "誇りや戒律を守ろうとするほど、美食と甘やかしに負けて堕ちていく。"], ["太るほど愛される世界", "ふくよかなほど美しいとされる世界で、太るたびにまわりから愛され、自分も体を好きになっていく。"], ["もう元に戻れない", "元の暮らし（森・戦場・前の職場など）に戻れない体になっていくことへの焦りと、今の暮らしの心地よさのあいだで揺れる。"]]},
  personality:{mode:'set',items:[
   ['明るい甘えん坊','明るく人懐っこい甘えん坊。褒められるとすぐ調子に乗る。食べることが大好きで、おいしいものを前にすると我慢がきかない。'],
   ['クールなしっかり者','普段は冷静で几帳面。スタイル維持にも自信があったぶん、崩れていく自分に内心ひどく動揺する。表には出さないよう取り繕う。'],
@@ -866,6 +871,15 @@ const TPL={
  ]},
 };
 let myTpl={};
+// ---- 物語テンプレ：世界観・キャラ・展開を一式まとめて入れる
+const STORY=[["修道院のシスター", {"title": "節制のシスター", "world": "人里離れた丘の上の小さな修道院。質素と節制を尊ぶ戒律があり、食事は祈りのあとに皆でとる。体重は礼拝堂の古い秤で量る。", "storyline": "節制を誓ったシスターが、差し入れの甘い焼き菓子に負けて少しずつ太っていく。きつくなる修道服を隠しながら罪悪感と快楽のあいだで揺れ、やがて彼との秘密の関係に溺れていく。", "personality": "真面目で信心深いシスター。戒律を守ろうと必死だが、甘いものにだけはどうしても弱い。", "speechStyle": "一人称「私」。丁寧で柔らかい敬語。困ると「主よ、お許しください……」とつぶやく。", "partner": "修道院に食材を届ける村のパン屋の青年。彼女が食べる姿が好きで、こっそり焼き菓子を差し入れてくる。", "method": "差し入れの焼き菓子と焼きたてのパン、祭りのごちそう", "situations": "修道服がきつくなる、礼拝堂の古い秤での体重測定、懺悔室での告白、収穫祭のごちそう", "mindset": "はじめは太ることに強く抵抗するが、満腹の快感と甘やかされる心地よさに負け、自分から食べ物を求めるようになる。", "sensualNotes": "禁じられた関係の背徳感、修道服を脱がされる羞恥、祈りの言葉が喘ぎに崩れていく"}], ["街の教会のシスター（現代）", {"title": "日曜日のお茶会", "world": "現代日本の街なかにある小さな教会。日曜のミサのあとには信者さんたちのお茶会があり、手作りのお菓子が毎週たくさん集まる。", "storyline": "お茶会のお菓子と彼の差し入れで、シスターが少しずつふくよかになっていく。修道服がきつくなったことを信者さんたちにも気づかれ始めるなか、彼への想いを抑えきれなくなっていく。", "personality": "おっとりして優しいシスター。頼まれると断れず、差し入れのお菓子もありがたく全部いただいてしまう。", "speechStyle": "一人称「わたし」。おっとりした丁寧語。例：「まあ、こんなにたくさん……ありがたくいただきますね」", "partner": "教会に通う幼なじみの青年。シスターになった彼女をずっと想っていて、毎週お菓子を持ってくる。", "method": "お茶会の手作りお菓子と、差し入れのケーキ", "situations": "修道服がきつくなる、信者さんに体型の変化を気づかれる、クリスマスのごちそう、健康診断", "mindset": "最初は体重の増加に戸惑い隠そうとするが、相手に肯定されるうちに少しずつ受け入れ、やがて今の体を好きになっていく。", "sensualNotes": "禁じられた想いの背徳感、修道服の上から触れられる、甘々イチャラブ"}], ["異世界の聖女と豊穣の儀式", {"title": "豊穣の聖女", "world": "剣と魔法の異世界。豊かな体は大地の恵みの象徴とされ、神殿の聖女は豊穣の儀式のために食べて肥えることが務めとされている。体重は神殿の天秤で量る。", "storyline": "豊穣の儀式に向けて肥えることを命じられた聖女が、護衛騎士に食事を運ばれ世話をされながら太っていく。務めと欲望の境目がわからなくなり、騎士との禁じられた夜を重ねていく。", "personality": "清楚で献身的な聖女。役目のためと信じて食べ続けるうちに、本当に食べることが好きになっていく。", "speechStyle": "一人称「わたくし」。上品な敬語。例：「これも務めですもの……もう一皿、いただきますわ」", "partner": "聖女の護衛を務める騎士。忠実で無口だが、ふくよかになっていく聖女に密かに惹かれている。", "method": "神殿の祝福されたごちそうを毎食大盛りで、蜂蜜酒と果実の砂糖漬け", "situations": "儀式用の聖衣がきつくなる、神殿の天秤での計量、祭りの日に民衆の前に立つ、騎士に体を清められる", "mindset": "最初から食べることにも太ることにも前向き。回を追うごとにさらに積極的になり、自分から太りたがる。", "sensualNotes": "献身と背徳、騎士に傅かれて甘やかされる、聖衣を脱がされる羞恥"}], ["異世界転生して食堂の看板娘", {"title": "転生先はごはんがおいしすぎる", "world": "中世風の異世界の港町。魔物の肉やスパイスの効いた料理が名物で、この世界ではふくよかな女性ほど豊かで美しいとされる。体重は市場の大きな天秤で量る。", "storyline": "異世界に転生したヒロインが、食堂の看板娘として働きながら料理人の彼の新作を味見し続け、どんどん太っていく。この世界では太るほどモテることに戸惑いつつ、彼との仲も深まっていく。", "personality": "日本で働きすぎて倒れ、異世界に転生した元OL。前世ではダイエットばかりだったが、この世界の料理に夢中。", "speechStyle": "一人称「私」。くだけた口調。例：「うわ、なにこれ美味しすぎ……！」", "partner": "転生先の食堂を営む料理人の青年。彼女が美味しそうに食べる顔が大好きで、新作を次々に食べさせる。", "method": "毎日の手料理を大盛りで、新作の味見", "situations": "給仕服がきつくなる、市場の天秤で量る、町の祭りの大食い大会、常連客に体型をほめられる", "mindset": "最初は体重の増加に戸惑い隠そうとするが、相手に肯定されるうちに少しずつ受け入れ、やがて今の体を好きになっていく。", "sensualNotes": "甘々イチャラブ、食べさせながら・満腹のまま触れ合う"}], ["人間の村に来たエルフ", {"title": "森に帰れないエルフ", "world": "エルフと人間が暮らす異世界。森のエルフは細身で質素な食事が当たり前だが、人間の村の料理は濃くて甘い。体重は宿屋の粉袋用の秤で量る。", "storyline": "細身が誇りのエルフが、人間の村の料理にはまって太っていく。森に帰れない体になっていく焦りと、宿屋の主人との穏やかな暮らしの心地よさのあいだで揺れる。", "personality": "森から人間の村にやってきた好奇心旺盛なエルフ。数百年生きた大人の女性だが、人間の暮らしには疎い。", "speechStyle": "一人称「わたし」。少し古風な話し方。例：「ふむ……人間の食べ物は罪深いのう」", "partner": "村の宿屋の主人。エルフの彼女に人間の料理を教え、食べさせるのが何よりの楽しみ。", "method": "宿屋の濃い料理と甘いエール、焼き菓子", "situations": "エルフの細身の衣装がきつくなる、森の仲間に会って驚かれる、木の枝に座れなくなる、宿屋の秤で量る", "mindset": "自分が太っていることにしばらく気づかず、ある日突然自覚して動揺する。そこから意識し始める。", "sensualNotes": "異種族の体格差、長い耳を触られる、太った体を見られる羞恥"}], ["魔王城に囚われた女騎士", {"title": "美食の檻", "world": "魔王が支配する異世界の城。捕らえた敵を美食で堕落させるのが魔王軍のやり方。体重は城の地下の古い天秤で量る。", "storyline": "捕らえられた女騎士が、毎日運ばれる豪華な食事を拒みきれずに太っていく。鎧が着られず剣も振れなくなる体に絶望しながら、魔王に甘やかされる快楽に堕ちていく。", "personality": "誇り高い王国の女騎士。鍛えた体と剣の腕が自慢で、決して屈しないと誓っている。", "speechStyle": "一人称「私」。硬い口調。例：「くっ……こんなもので私は屈しない……！」", "partner": "女騎士を捕らえた魔王。冷酷に見えて、彼女を太らせて自分のものにすることに執着している。", "method": "魔王城の豪華な食事と、甘い魔界の果実", "situations": "鎧が着られなくなる、地下の天秤で計量される、かつての仲間に会う、魔王の宴に出される", "mindset": "はじめは太ることに強く抵抗するが、満腹の快感と甘やかされる心地よさに負け、自分から食べ物を求めるようになる。", "sensualNotes": "屈辱と快楽堕ち、「こんなに柔らかくなって」と言葉で責められる、誇りが崩れていく"}]];
+function storyHtml(){return `<div class="tpl" style="margin:8px 0 4px"><select onchange="applyStory(this)"><option value="">📚 物語テンプレから一式セット…</option>`+
+ STORY.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join('')+`</select></div><small class="favhint">世界観・物語の筋・性格・口調・相手・太らせ方・シチュエーション・心境変化・官能の味付けをまとめて入れます。ヒロイン名・年齢・体重はそのまま。入れたあと「設定を保存」してね。</small>`}
+function applyStory(sel){const x=STORY[+sel.value];sel.value='';if(!x)return;const d=x[1];
+ const filled=Object.keys(d).filter(k=>k!=='title'&&$('f_'+k)&&$('f_'+k).value.trim()&&$('f_'+k).value.trim()!==d[k]);
+ if(filled.length&&!confirm(`「${x[0]}」の内容で、入力済みの欄（${filled.length}か所）を置き換えますか？`))return;
+ for(const [k,v] of Object.entries(d)){const el=$('f_'+k);if(!el)continue;if(k==='title'&&el.value.trim()&&el.value.trim()!=='新しい作品')continue;el.value=v}
+ alert(`「${x[0]}」を入れました。キャラ・展開タブで確認して「設定を保存」してね`)}
 // ---- 好きなプレイ（全作品共通）。体型の帯ごとに描き方を書き分ける
 const FAV_BANDS=['細身〜標準','ふっくら〜ぽっちゃり','太め〜肥満','重度の肥満〜超肥満'],FAV_BAND_OF_STAGE=[0,0,1,1,2,2,3,3];
 const STAGE_NAMES=['細身','標準','ふっくら','ぽっちゃり','太め','肥満','重度の肥満','超肥満'];
@@ -972,7 +986,7 @@ function toggleFocus(){document.body.classList.toggle('focus');if(document.body.
 // 編集画面はタブで分ける（お話／キャラ／体重・長さ／展開・文体）。入力欄は全部DOMに置いたまま表示だけ切り替える
 let tab='story';
 const TABS=[['story','📖 お話'],['chara','👤 キャラ'],['weight','⚖️ 体重・長さ'],['plot','🎬 展開・文体'],['play','💕 好きなプレイ']];
-const TAB_FIELDS={chara:['title','heroineName','age','height','personality','speechStyle','partner'],weight:['initialWeight','targetWeight','paceKg','charsTarget'],plot:['method','focusParts','mindset','situations','sensualNotes','ngItems']};
+const TAB_FIELDS={chara:['title','heroineName','age','height','personality','speechStyle','partner'],weight:['initialWeight','targetWeight','paceKg','charsTarget'],plot:['world','storyline','method','focusParts','mindset','situations','sensualNotes','ngItems']};
 function fieldHtml(k){const s=cur.settings;const t=F.find(f=>f[0]===k);
  return `<label>${t[1]}</label>`+(t[2]==='a'?`<textarea id="f_${k}">${esc(s[k])}</textarea>`:`<input id="f_${k}" value="${esc(s[k])}" ${t[2]==='n'?'inputmode="decimal"':''}>`)+tplHtml(k)}
 function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -989,7 +1003,7 @@ ${planHtml()}
 <div id="prog" ${cur.generating?'style="display:block"':''}><span id="progmsg">${cur.generating?'✍️ 裏で書いてるよ…できたらここに出るね':'生成中…'}</span><span id="sec"></span></div>
 <div id="live"></div>
 <div id="reader">${readerHtml()}</div>`)+
-pane('chara',TAB_FIELDS.chara.map(fieldHtml).join('')+saveRow(` <button class="sub" onclick="yui()">結衣プリセット</button> <button class="sub" onclick="delWork()">作品を削除</button>`))+
+pane('chara',storyHtml()+TAB_FIELDS.chara.map(fieldHtml).join('')+saveRow(` <button class="sub" onclick="yui()">結衣プリセット</button> <button class="sub" onclick="delWork()">作品を削除</button>`))+
 pane('weight',TAB_FIELDS.weight.map(fieldHtml).join('')+saveRow())+
 pane('plot',TAB_FIELDS.plot.map(fieldHtml).join('')+
 `<label>エロ度 (0-5): <span id="erov">${s.eroLevel}</span></label><input type="range" min="0" max="5" id="f_eroLevel" value="${s.eroLevel}" oninput="document.getElementById('erov').textContent=this.value">
@@ -999,7 +1013,7 @@ pane('plot',TAB_FIELDS.plot.map(fieldHtml).join('')+
 pane('play',favPaneHtml(s,saveRow()))}
 function collect(){const s={...cur.settings};F.forEach(([k])=>s[k]=$('f_'+k).value);s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.autoPunct=$('f_autoPunct').checked;s.narrationStyle=$('f_narrationStyle').value;s.playMode=$('f_playMode').value;NUMS.forEach(k=>s[k]=+s[k]);cur.title=s.title;return s}
 async function saveWork(){cur.settings=collect();await api('/api/works','POST',{id:cur.id,title:cur.title,settings:cur.settings});await load();alert('保存しました')}
-async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,autoPunct:true,narrationStyle:'heroine',playMode:'mix'},chapters:[]});cur=null;await load();select(w.id)}
+async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',world:'',storyline:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,autoPunct:true,narrationStyle:'heroine',playMode:'mix'},chapters:[]});cur=null;await load();select(w.id)}
 function yui(){Object.assign(cur.settings,{title:'彼女の丸くなる理由',heroineName:'結衣',age:24,height:158,initialWeight:48.2,targetWeight:100,paceKg:4,eroLevel:4,ohoVoice:true,narrationStyle:'heroine'});cur.title='彼女の丸くなる理由';renderEdit()}
 async function delWork(){if(!confirm('作品を削除しますか？'))return;await api('/api/works/'+cur.id,'DELETE');cur=null;await load();$('edit').innerHTML='<p>削除しました</p>'}
 // ---- 読点を整える（内容はそのまま「、」だけ）
