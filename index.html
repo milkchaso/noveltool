@@ -55,6 +55,10 @@ button.mini{padding:4px 10px;font-size:12px;white-space:nowrap}
 .tabs button{flex:1;background:#2a2438;white-space:nowrap;padding:9px 10px;border-radius:8px 8px 0 0}
 .tabs button.on{background:#7c4dbd}
 .who{font-size:12px;color:#aaa;margin-top:8px}
+.fav{background:#241f30;border-radius:10px;padding:10px 12px;margin:10px 0}.fav.off{opacity:.55}
+.fav .fhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fav .fhead input[type=text]{flex:1;min-width:10em}
+.fav .fhead select{width:auto}.fav textarea{min-height:52px}.fav label.now{color:#e7b}.fav label.now::after{content:"　← 今の体型"}
+.favhint{font-size:12px;color:#aaa;line-height:1.7}
 .plan{margin-top:10px}.plan summary{cursor:pointer;color:#c9b3f0;font-size:14px}.plan textarea{min-height:96px;margin-top:6px}.plan small{color:#999;font-size:12px}
 .planused{margin-top:8px;color:#b9a6dd;white-space:pre-wrap}.hint{color:#aaa;font-size:14px;line-height:1.7}
 .acts{margin-top:14px}
@@ -118,7 +122,7 @@ const MODELS = [
 const DEFAULT_CHARS = 3000, TOKENS_PER_CHAR = 1.5, TOKEN_MARGIN = 800, MAX_CONTINUE = 2, MAX_RECONNECT = 3;
 
 // ---------------------------------------------------------------- 保存（この端末のブラウザの中だけ）
-const KEY = {works: 'nm_works', config: 'nm_config', tpl: 'nm_templates'};
+const KEY = {works: 'nm_works', config: 'nm_config', tpl: 'nm_templates', fav: 'nm_favplays'};
 function loadJson(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
 function saveJson(k, v) {
   try { localStorage.setItem(k, JSON.stringify(v)); }
@@ -197,6 +201,46 @@ function playBlock(level, no) {
     '体位の名前だけで済ませず、どちらが上か・どんな姿勢か・どう動くかを本文で具体的に描く。' +
     '【官能の味付け】に指定があれば、そちらを優先して組み合わせる。';
 }
+// ---------------------------------------------------------------- 好きなプレイ（app.py の fav_play_block と同じ）
+const FAV_BANDS = ['細身〜標準', 'ふっくら〜ぽっちゃり', '太め〜肥満', '重度の肥満〜超肥満'];
+const FAV_BAND_OF_STAGE = [0, 0, 1, 1, 2, 2, 3, 3];
+const DEFAULT_FAVS = [{"name": "騎乗位で重みを沈める", "on": true, "minStage": 0, "base": "相手が仰向けに寝て、ヒロインがその上にまたがり、自分で腰を振る。自分の体重で奥まで深く入る感覚と、相手の上で揺れるお腹や胸を中心に描く。", "bands": ["体はまだ軽く、自分で弾むように腰を上下させられる。軽さと身軽さを楽しむ余裕がある。お腹は平らで、相手の腹筋に手をついて動く。", "またがると下腹の丸みが相手のお腹にふにっと当たる。腰を落とすたびにお腹と胸が遅れて揺れ、重くなったことを少し恥じらう。", "お腹が段になって相手の下腹に乗り、視界の下半分をお腹が覆う。腰を落とすと自分の重みで一気に奥まで沈み、相手の体が沈み込む。息が上がって長くは跳ねられず、前後にこすりつけるように動く。", "またがるだけで一苦労で、相手に支えられて乗る。垂れたお腹が相手の腰から太ももまでを覆い、上下にはほとんど動けない。体を揺するだけで肉が波打ち、重みそのもので相手を押しつぶしながら深くつながる。"]}, {"name": "お腹を撫でる・揉む愛撫（焦らし）", "on": true, "minStage": 0, "base": "相手がヒロインのお腹をじっくり撫で、揉み、指を沈め、顔をうずめる。すぐ本番に進まず、お腹への愛撫だけで焦らして高めていく前戯。", "bands": ["平らなお腹をそっと撫で、食べたあとだけぽこっと出た下腹を指先でなぞる。くすぐったさと恥ずかしさが混じる。", "柔らかくなった下腹をつままれ、手のひらで包むように揉まれる。座ったときにできる小さな段を指でなぞられ、増えた肉を確かめられて赤くなる。", "両手でも抱えきれないお腹を持ち上げられ、たぷたぷと揺らされる。段の間に指を差し込まれ、汗ばんだ肉に頬をうずめられる。揉まれるだけで息が乱れる。", "膝のほうへ垂れたお腹を持ち上げるだけで両腕がふさがる。顔ごと肉に埋もれ、どこを揉んでも指が沈んで見えなくなる。お腹への愛撫だけで果ててしまいそうになる。"]}, {"name": "のしかかり密着ハグ", "on": true, "minStage": 0, "base": "抱き合ったまま、肉と肉がぴったり密着する。のしかかる重み、体温、汗ばんだ肌が張りつく感触を中心に描く。行為の最中や事後にも長く抱き合う。", "bands": ["細い体が相手の腕にすっぽり収まる。軽く抱きしめられ、胸と胸が触れ合う。", "抱きつくと柔らかいお腹と胸が相手に押しつけられ、ふにっと形を変える。相手の腕が前より深く肉に沈む。", "正面から抱き合うとお腹がつかえて体が離れ、相手が腕を回しきれない。上に乗ると相手が重さに息を詰め、肉が相手の体をすっぽり覆う。", "抱きつくだけで相手を肉に埋めてしまう。上に乗れば相手は身動きできず、ヒロインの重みと熱にまるごと包まれる。相手の腕は背中まで届かない。"]}];
+function loadFavs() { const f = loadJson(KEY.fav, null); return Array.isArray(f) ? f : JSON.parse(JSON.stringify(DEFAULT_FAVS)); }
+function cleanFavs(items) {
+  const out = [];
+  for (const f of Array.isArray(items) ? items : []) {
+    if (!f || typeof f !== 'object' || !String(f.name || '').trim()) continue;
+    const bands = (f.bands || []).slice(0, 4).map(x => String(x || '').trim().slice(0, 1000));
+    while (bands.length < 4) bands.push('');
+    let ms = parseInt(f.minStage || 0); if (!isFinite(ms)) ms = 0;
+    out.push({name: String(f.name).trim().slice(0, 60), on: f.on !== false, minStage: Math.max(0, Math.min(ms, STAGES.length - 1)),
+      base: String(f.base || '').trim().slice(0, 1000), bands});
+  }
+  return out;
+}
+function favDesc(f, band, endBand) {
+  const bands = f.bands || [];
+  const now = bands[band] || '（指定なし）今の体型の重さとお腹の大きさに合わせて、描き方を工夫する。';
+  let line = `・${f.name}：${f.base || ''}\n　今の体型（${FAV_BANDS[band]}）での描き方：${now}`;
+  if (endBand !== band && bands[endBand]) line += `\n　この話の途中で体型が「${FAV_BANDS[endBand]}」に入ったら、後半はこう描く：${bands[endBand]}`;
+  return line;
+}
+function favPlayBlock(level, no, s, cur, favs) {
+  const mode = s.playMode || 'rotate';
+  if (level < 3 || mode === 'rotate') return '';
+  const height = Number(s.height || 158);
+  const idx = stageInfo(cur, height).index, endIdx = stageInfo(goalWeight(s, cur), height).index;
+  const band = FAV_BAND_OF_STAGE[idx], endBand = FAV_BAND_OF_STAGE[endIdx];
+  const active = cleanFavs(favs).filter(f => f.on && idx >= f.minStage);
+  if (!active.length) return '';
+  const k = active.length, main = active[(no - 1) % k], pos = POSITIONS[(no - 1) % POSITIONS.length];
+  const lines = [`この話の性的な場面の主役は、作者の好きなプレイ「${main.name}」。じっくり時間をかけて描く。`, favDesc(main, band, endBand)];
+  if (mode === 'fav' && k >= 2) { const sub = active[no % k]; lines.push(`途中で、同じく好きなプレイ「${sub.name}」も組み合わせる。`, favDesc(sub, band, endBand)); }
+  if (mode === 'mix') { const f = FOREPLAY[(no * 5 + 1) % FOREPLAY.length]; lines.push(`変化をつけるため、前戯の「${f}」や体位の「${pos[0]}」（${pos[1]}）も合わせて使う。主役は好きなプレイのほう。`); }
+  else lines.push(`好きなプレイで体位が決まらないときは「${pos[0]}」（${pos[1]}）を使う。`);
+  lines.push('体型ごとの描き方は、必ず今の体型のものに従う。前の話と同じプレイでも、体が大きくなったぶんの違い（重さ・お腹の当たり方・動きにくさ・揺れ方・相手の反応）をはっきり描き、前回の繰り返しにしない。体位の名前だけで済ませず、どちらが上か・どんな姿勢か・どう動くかを本文で具体的に描く。');
+  return lines.join('\n');
+}
 function eroMust(level) { return level >= 3 ? '相手との性行為（本番）の場面を必ず1回入れること。話の後半の山場として、触れ合いの始まりから絶頂、事後まで途中で切らずに書く。キスや前戯・寸止めだけで終わらせたり、暗転・場面転換・翌朝への飛ばしで省略したりしない。本文のおよそ3〜4割をこの場面に充てる。流れの目安：前半＝日常・食事・体重測定、後半＝性行為。' : level === 2 ? '相手との性的な触れ合い（キスや愛撫）の場面を1つ入れること。' : ''; }
 function eroUser(level, partner) { return level >= 3 ? 'この話では相手との性行為の場面を、省略せず最後まで書いてください。' : ''; }
 function charsTarget(s) { let n = parseInt(Number(s.charsTarget || DEFAULT_CHARS)); if (!isFinite(n)) n = DEFAULT_CHARS; return Math.max(500, Math.min(n, 20000)); }
@@ -229,7 +273,8 @@ const v = x => (x === undefined || x === null) ? '' : x;
 const PLAN_MAX = 2000;
 const cleanPlan = p => String(p || '').trim().slice(0, PLAN_MAX);
 const planBlock = plan => plan ? '【この話の展開メモ（作者の希望）】この流れに沿って書くこと。メモに書かれていない部分は自由に補ってよい。【今回のプレイ】【体重の進め方】などと食い違うときは、このメモを優先する。\n' + plan : '';
-function buildMessages(work, plan = '') {
+function buildMessages(work, plan = '', favs = null) {
+  if (favs === null) favs = loadFavs();
   const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1, n = charsTarget(s);
   const summaries = chapters.map(c => `第${c.no}話 (${c.startWeight}→${c.endWeight}kg): ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
   const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-800) : '';
@@ -252,7 +297,7 @@ ${bodyBlock(s, cur)}
 ${sensualBlock(parseInt(s.eroLevel || 0))}
 【官能の味付け】${s.sensualNotes || '（おまかせ）'}
 【おほ声】${s.ohoVoice ? OHO_TEXT : OHO_NO_TEXT}
-【今回のプレイ】${playBlock(parseInt(s.eroLevel || 0), nextNo)}
+【今回のプレイ】${favPlayBlock(parseInt(s.eroLevel || 0), nextNo, s, cur, favs) || playBlock(parseInt(s.eroLevel || 0), nextNo)}
 【シチュエーション】${v(s.situations)}
 【NG（絶対に書かない）】${v(s.ngItems)}
 【文体】${style}
@@ -598,6 +643,7 @@ async function route(method, path, body, signal) {
     if (path === '/api/works') return json(worksForClient());
     if (path === '/api/config') return json(Object.assign(getConfig(), {models: MODELS}));
     if (path === '/api/templates') return json(loadJson(KEY.tpl, {}));
+    if (path === '/api/favplays') return json(loadFavs());
     if (path === '/api/balance') return json(await getBalance(getConfig()));
   }
   if (method === 'POST') {
@@ -609,6 +655,7 @@ async function route(method, path, body, signal) {
       tpl[field] = (tpl[field] || []).filter(x => x.name !== name).concat([{name, text}]);
       saveJson(KEY.tpl, tpl); return json(tpl);
     }
+    if (path === '/api/favplays') { const f = cleanFavs(body.items); saveJson(KEY.fav, f); return json(f); }
     if (path === '/api/templates/delete') {
       const tpl = loadJson(KEY.tpl, {}), field = String(body.field || '');
       tpl[field] = (tpl[field] || []).filter(x => x.name !== body.name); saveJson(KEY.tpl, tpl); return json(tpl);
@@ -700,7 +747,7 @@ window.NM = {
   },
   backup() {
     const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    download(`novel-maker-backup-${stamp}.json`, JSON.stringify({app: 'novel-maker', version: 1, works: getWorks(), templates: loadJson(KEY.tpl, {})}, null, 1), 'application/json');
+    download(`novel-maker-backup-${stamp}.json`, JSON.stringify({app: 'novel-maker', version: 1, works: getWorks(), templates: loadJson(KEY.tpl, {}), favplays: loadFavs()}, null, 1), 'application/json');
   },
   // PC版の works.json も、このバックアップも読める。同じ作品は上書きせず、新しい作品として足す
   async restore(file) {
@@ -711,6 +758,7 @@ window.NM = {
     for (const w of incoming) { delete w.stage; delete w.generating; w.id = next++; relinkWeights(w); works.push(w); }
     saveWorks(works);
     if (d.templates) { const tpl = loadJson(KEY.tpl, {}); for (const [k, items] of Object.entries(d.templates)) { const names = new Set((tpl[k] || []).map(x => x.name)); tpl[k] = (tpl[k] || []).concat(items.filter(x => !names.has(x.name))); } saveJson(KEY.tpl, tpl); }
+    if (Array.isArray(d.favplays) && d.favplays.length) { const cur = loadFavs(), names = new Set(cur.map(x => x.name)); saveJson(KEY.fav, cur.concat(cleanFavs(d.favplays).filter(x => !names.has(x.name)))); }
     return incoming.length;
   },
 };
@@ -718,7 +766,7 @@ window.NM = {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 // テスト用
-window.NM._test = {buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
+window.NM._test = {DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
 })();
 
 </script>
@@ -799,6 +847,34 @@ const TPL={
  ]},
 };
 let myTpl={};
+// ---- 好きなプレイ（全作品共通）。体型の帯ごとに描き方を書き分ける
+const FAV_BANDS=['細身〜標準','ふっくら〜ぽっちゃり','太め〜肥満','重度の肥満〜超肥満'],FAV_BAND_OF_STAGE=[0,0,1,1,2,2,3,3];
+const STAGE_NAMES=['細身','標準','ふっくら','ぽっちゃり','太め','肥満','重度の肥満','超肥満'];
+let favs=[];
+async function loadFavs(){try{favs=await api('/api/favplays')}catch(e){favs=[]}}
+function favCard(f,i){const nb=cur&&cur.stage?FAV_BAND_OF_STAGE[cur.stage.index]:-1;
+ return `<div class="fav ${f.on?'':'off'}"><div class="fhead"><input type="checkbox" id="fv_on_${i}" ${f.on?'checked':''} style="width:auto" title="使う"><input type="text" id="fv_name_${i}" value="${esc(f.name)}" placeholder="プレイの名前">
+ <select id="fv_ms_${i}" title="この体型から使う">`+STAGE_NAMES.map((n,j)=>`<option value="${j}" ${(+f.minStage||0)===j?'selected':''}>${j?n+'から':'いつでも'}</option>`).join('')+`</select>
+ <button class="sub mini" onclick="favMove(${i},-1)" title="上へ">↑</button><button class="sub mini" onclick="favDel(${i})">削除</button></div>
+ <label>どんなプレイか（体型に関係なく共通）</label><textarea id="fv_base_${i}">${esc(f.base)}</textarea>`+
+ FAV_BANDS.map((b,j)=>`<label class="${j===nb?'now':''}">${b}のときの描き方（空ならAIが体型に合わせる）</label><textarea id="fv_b${j}_${i}">${esc((f.bands||[])[j]||'')}</textarea>`).join('')+`</div>`}
+function favListHtml(){return (favs.length?favs.map(favCard).join(''):'<p class="hint">まだ登録がありません。</p>')+
+ `<p class="acts"><button class="sub" onclick="favAdd()">＋ プレイを追加</button> <button onclick="favSave()">好きなプレイを保存</button></p>`}
+function favRead(){favs=favs.map((f,i)=>$('fv_name_'+i)?{name:$('fv_name_'+i).value,on:$('fv_on_'+i).checked,minStage:+$('fv_ms_'+i).value,
+ base:$('fv_base_'+i).value,bands:[0,1,2,3].map(j=>$(`fv_b${j}_${i}`).value)}:f)}
+function favRedraw(){$('favlist').innerHTML=favListHtml()}
+function favAdd(){favRead();favs.push({name:'',on:true,minStage:0,base:'',bands:['','','','']});favRedraw()}
+function favDel(i){favRead();if(!confirm(`「${favs[i].name||'（名前なし）'}」を削除しますか？`))return;favs.splice(i,1);favRedraw()}
+function favMove(i,d){favRead();const j=i+d;if(j<0||j>=favs.length)return;[favs[i],favs[j]]=[favs[j],favs[i]];favRedraw()}
+async function favSave(){favRead();try{favs=await api('/api/favplays','POST',{items:favs});favRedraw();alert('好きなプレイを保存しました')}catch(e){alert('保存に失敗: '+e.message)}}
+function favPaneHtml(s,saveRow){const m=s.playMode||'rotate',st=cur.stage;
+ return `<label>この作品でのプレイの選び方</label><select id="f_playMode">
+ <option value="rotate" ${m==='rotate'?'selected':''}>おまかせ（毎回いろんな体位・前戯を回す）</option>
+ <option value="mix" ${m==='mix'?'selected':''}>好きなプレイ中心＋いろんな体位も混ぜる</option>
+ <option value="fav" ${m==='fav'?'selected':''}>好きなプレイだけ（毎話2つずつ組み合わせる）</option></select>
+ <p class="favhint">エロ度3以上のときに使われます。登録したプレイを話ごとに順番に回し、ヒロインの今の体型（いまは「${esc(st?st.name:'')}」＝<b>${st?FAV_BANDS[FAV_BAND_OF_STAGE[st.index]]:''}</b>）の描き方を渡します。<br>
+ 好きなプレイの登録は全作品で共通です。「この体型から使う」で、太ってから解禁するプレイも作れます。</p>`+saveRow+
+ `<h3 style="margin-top:18px">💕 好きなプレイの登録</h3><div id="favlist">${favListHtml()}</div>`}
 async function loadTpl(){try{myTpl=await api('/api/templates')}catch(e){myTpl={}}}
 function tplHtml(k){const t=TPL[k];if(!t)return '';const mine=myTpl[k]||[];
  return `<div class="tpl"><select onchange="applyTpl('${k}',this)"><option value="">テンプレから${t.mode==='add'?'足す':'選ぶ'}…</option>`+
@@ -870,7 +946,7 @@ function renderReader(){const el=$('reader');if(el)el.innerHTML=readerHtml();con
 function toggleFocus(){document.body.classList.toggle('focus');if(document.body.classList.contains('focus')){const t=document.querySelector('.chnav');if(t)t.scrollIntoView()}}
 // 編集画面はタブで分ける（お話／キャラ／体重・長さ／展開・文体）。入力欄は全部DOMに置いたまま表示だけ切り替える
 let tab='story';
-const TABS=[['story','📖 お話'],['chara','👤 キャラ'],['weight','⚖️ 体重・長さ'],['plot','🎬 展開・文体']];
+const TABS=[['story','📖 お話'],['chara','👤 キャラ'],['weight','⚖️ 体重・長さ'],['plot','🎬 展開・文体'],['play','💕 好きなプレイ']];
 const TAB_FIELDS={chara:['title','heroineName','age','height','personality','speechStyle','partner'],weight:['initialWeight','targetWeight','paceKg','charsTarget'],plot:['method','focusParts','mindset','situations','sensualNotes','ngItems']};
 function fieldHtml(k){const s=cur.settings;const t=F.find(f=>f[0]===k);
  return `<label>${t[1]}</label>`+(t[2]==='a'?`<textarea id="f_${k}">${esc(s[k])}</textarea>`:`<input id="f_${k}" value="${esc(s[k])}" ${t[2]==='n'?'inputmode="decimal"':''}>`)+tplHtml(k)}
@@ -894,10 +970,11 @@ pane('plot',TAB_FIELDS.plot.map(fieldHtml).join('')+
 `<label>エロ度 (0-5): <span id="erov">${s.eroLevel}</span></label><input type="range" min="0" max="5" id="f_eroLevel" value="${s.eroLevel}" oninput="document.getElementById('erov').textContent=this.value">
 <label><input type="checkbox" id="f_ohoVoice" ${s.ohoVoice?'checked':''} style="width:auto"> おほ声あり</label>
 <label><input type="checkbox" id="f_autoPunct" ${s.autoPunct!==false?'checked':''} style="width:auto"> 書き終わったら読点（、）を自動で整える</label>
-<label>文体</label><select id="f_narrationStyle"><option value="heroine" ${s.narrationStyle==='heroine'?'selected':''}>ヒロイン一人称（朗読向け）</option><option value="standard" ${s.narrationStyle==='standard'?'selected':''}>三人称</option></select>`+saveRow())}
-function collect(){const s={...cur.settings};F.forEach(([k])=>s[k]=$('f_'+k).value);s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.autoPunct=$('f_autoPunct').checked;s.narrationStyle=$('f_narrationStyle').value;NUMS.forEach(k=>s[k]=+s[k]);cur.title=s.title;return s}
+<label>文体</label><select id="f_narrationStyle"><option value="heroine" ${s.narrationStyle==='heroine'?'selected':''}>ヒロイン一人称（朗読向け）</option><option value="standard" ${s.narrationStyle==='standard'?'selected':''}>三人称</option></select>`+saveRow())+
+pane('play',favPaneHtml(s,saveRow()))}
+function collect(){const s={...cur.settings};F.forEach(([k])=>s[k]=$('f_'+k).value);s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.autoPunct=$('f_autoPunct').checked;s.narrationStyle=$('f_narrationStyle').value;s.playMode=$('f_playMode').value;NUMS.forEach(k=>s[k]=+s[k]);cur.title=s.title;return s}
 async function saveWork(){cur.settings=collect();await api('/api/works','POST',{id:cur.id,title:cur.title,settings:cur.settings});await load();alert('保存しました')}
-async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,autoPunct:true,narrationStyle:'heroine'},chapters:[]});cur=null;await load();select(w.id)}
+async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,autoPunct:true,narrationStyle:'heroine',playMode:'mix'},chapters:[]});cur=null;await load();select(w.id)}
 function yui(){Object.assign(cur.settings,{title:'彼女の丸くなる理由',heroineName:'結衣',age:24,height:158,initialWeight:48.2,targetWeight:100,paceKg:4,eroLevel:4,ohoVoice:true,narrationStyle:'heroine'});cur.title='彼女の丸くなる理由';renderEdit()}
 async function delWork(){if(!confirm('作品を削除しますか？'))return;await api('/api/works/'+cur.id,'DELETE');cur=null;await load();$('edit').innerHTML='<p>削除しました</p>'}
 // ---- 読点を整える（内容はそのまま「、」だけ）
@@ -964,5 +1041,5 @@ async function openCfg(){const c=await api('/api/config');$('c_base').value=c.ba
 $('c_model').innerHTML=c.models.map(m=>`<option value="${m[0]}" ${c.model===m[0]?'selected':''}>${m[1]}</option>`).join('');$('c_model_custom').value=c.models.some(m=>m[0]===c.model)?'':c.model;$('cfg').showModal()}
 async function saveCfg(){const c={base_url:$('c_base').value,api_key:$('c_key').value,max_tokens:+$('c_max').value,model:$('c_model_custom').value||$('c_model').value};await api('/api/config','POST',c);$('cfg').close();loadBal();alert('保存しました')}
 async function loadBal(){try{const b=await api('/api/balance');$('bal').textContent=b.usd==null?'':'残高 $'+b.usd.toFixed(2)+(b.diem?' / '+b.diem+' DIEM':'')}catch(e){$('bal').textContent='残高 取得失敗'}}
-loadTpl().then(load);loadBal();
+Promise.all([loadTpl(),loadFavs()]).then(load);loadBal();
 </script></body></html>
