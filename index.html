@@ -619,6 +619,9 @@ async function repairBroken(text, cfg) {
 }
 
 // ---------------------------------------------------------------- 結果の読み取り
+// モデルの配信でまれに混ざる英字の切れ端（例：cancellationtoken）を消す（app.py の dejunk と同じ）
+const JUNK_RE = /(^|[\u3000-\u303f\u3040-\u30ff\u4e00-\u9fff\uff01-\uff60\u2026\u2500\u2661\u2665])(?:[A-Za-z][A-Za-z0-9_]{11,}|cancellationtoken|cancellation|undefined|nullptr|assistant|endoftext|im_start|im_end)(?=[\u3000-\u303f\u3040-\u30ff\u4e00-\u9fff\uff01-\uff60\u2026\u2500\u2661\u2665]|$)/gim;
+const dejunk = t => t.replace(JUNK_RE, '$1');
 function parseResult(raw, work) {
   const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work);
   const pace = Number(s.paceKg ?? 4), target = Number(s.targetWeight ?? cur + pace);
@@ -638,7 +641,7 @@ function parseResult(raw, work) {
   if (weight === null) weight = cur + pace / 2;
   weight = Math.max(cur, Math.min(weight, cur + pace * 1.15, target > cur ? target : weight));
   if (!summary) summary = text.replace(/\s+/g, ' ').slice(0, 150);
-  return {no: chapters.length + 1, text: onaka(text), startWeight: cur, endWeight: round1(weight), summary: onaka(summary)};
+  return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: round1(weight), summary: onaka(dejunk(summary))};
 }
 function relinkWeights(work) {
   let prev = Number(work.settings.initialWeight);
@@ -907,7 +910,7 @@ window.NM = {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 // テスト用
-window.NM._test = {eroStyleBlock, roleBlock, gainBlock, hideBlock, bodyStats, onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
+window.NM._test = {dejunk, eroStyleBlock, roleBlock, gainBlock, hideBlock, bodyStats, onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
 })();
 
 </script>
