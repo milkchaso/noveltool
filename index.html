@@ -344,7 +344,7 @@ function bodyBlock(s, cur) {
 const v = x => (x === undefined || x === null) ? '' : x;
 const PLAN_MAX = 2000;
 const cleanPlan = p => String(p || '').trim().slice(0, PLAN_MAX);
-const planBlock = plan => plan ? '【この話の展開メモ（作者の希望）】この流れに沿って書くこと。メモに書かれていない部分は自由に補ってよい。【今回のプレイ】【体重の進め方】などと食い違うときは、このメモを優先する。\n' + plan : '';
+const planBlock = plan => plan ? '【この話の展開メモ（作者の指定・最優先）】この話は、下のメモの展開どおりに書く。メモにある出来事・場所・プレイ・台詞・結末は、書かれた順番ですべて本文に入れ、省略したり別の展開に差し替えたりしない。メモは設定のどの項目よりも優先する。【物語の筋】【シチュエーション】【今回のプレイ】【二人の関係・攻めと受け】【隠す・ばれる】【必須要素】の流れの目安・【体重の進め方】などと食い違うときは、必ずメモに合わせる（例：メモにプレイが書いてあればそのプレイを使い、【今回のプレイ】は使わない）。メモに書かれていない部分だけ、設定に沿って補う。\n' + plan : '';
 // ---------------------------------------------------------------- 「腹」→「おなか」（app.py の onaka と同じ）
 const ONAKA_RULE = "おなかは必ずひらがなで「おなか」と書く（ヒロインの台詞・語り・地の文すべて）。「腹」一文字や「お腹」とは書かない（例：「腹を撫でる」→「おなかを撫でる」）。三段腹・下腹・脇腹・満腹のような熟語はそのまま使ってよい。";
 const ONAKA_SUBS = [
@@ -477,7 +477,7 @@ ${sw ? '【太り方の切り替え】\n' + sw + '\n' : ''}${hide ? '【隠す�
 ${sensualBlock(parseInt(s.eroLevel || 0), bodyStats(s, cur).fat_index < SLIM_FAT)}
 【官能の味付け】${s.sensualNotes || '（おまかせ）'}
 ${eroStyleBlock(s, parseInt(s.eroLevel || 0)) ? '【作風（エロゲ・エロ漫画風）】\n' + eroStyleBlock(s, parseInt(s.eroLevel || 0)) + '\n' : ''}${roleBlock(s, parseInt(s.eroLevel || 0), nextNo) ? '【二人の関係・攻めと受け】\n' + roleBlock(s, parseInt(s.eroLevel || 0), nextNo) + '\n' : ''}【おほ声】${s.ohoVoice ? OHO_TEXT : OHO_NO_TEXT}
-【今回のプレイ】${favPlayBlock(parseInt(s.eroLevel || 0), nextNo, s, cur, favs) || playBlock(parseInt(s.eroLevel || 0), nextNo)}
+【今回のプレイ】${plan ? '（展開メモにプレイや場面が書かれていれば、そちらを使い、ここは使わない）' : ''}${favPlayBlock(parseInt(s.eroLevel || 0), nextNo, s, cur, favs) || playBlock(parseInt(s.eroLevel || 0), nextNo)}
 【シチュエーション】${v(s.situations)}
 【NG（絶対に書かない）】${v(s.ngItems)}
 【文体】${style}
@@ -495,7 +495,7 @@ ${planBlock(plan)}
 体重: XX.Xkg
 あらすじ: （この話の要約を150字以内で）`;
   const sys2 = onaka(system).replace('【文体】', `【おなかの呼び方】${ONAKA_RULE}\n【口調の統一】${VOICE_RULE}\n【相手の台詞】\n${partnerVoice(s)}\n【文体】`);
-  return [{role: 'system', content: sys2}, {role: 'user', content: onaka(`第${nextNo}話を書いてください。現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。${eroUser(parseInt(s.eroLevel || 0), s.partner)}${plan ? '展開メモの流れに沿って書いてください。' : ''}`)}];
+  return [{role: 'system', content: sys2}, {role: 'user', content: onaka(`第${nextNo}話を書いてください。現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。${eroUser(parseInt(s.eroLevel || 0), s.partner)}${plan ? '\n\nこの話は次の展開メモのとおりに書いてください（メモの出来事を順番どおりにすべて入れ、別の展開にしないこと）：\n' + plan : ''}`)}];
 }
 const CONTINUE_PROMPT = '出力が途中で切れました。直前の文の続きから、前の文章をくり返さずにそのまま書き続けてください。本文を書き終えたら、最後に区切り線と管理情報（体重・あらすじ）を付けてください。';
 
