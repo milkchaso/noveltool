@@ -384,7 +384,7 @@ function roleBlock(s, level, no) {
 }
 // ---------------------------------------------------------------- 太る仕組み・隠しごと（app.py の gain_block / hide_block と同じ）
 const GAIN_CAUSES = [["", "食べて太る（いつもどおり）", "", "食べること", "こっそり食べていること（隠れ食い）", "人目を避けて隠れて食べ、最近は控えている・そんなに食べていないと言い張る（言い張る台詞はヒロイン自身の口調で）", "隠れて食べたぶんだけ、体は確実に丸くなっていく"], ["climax", "イクたびに太る", "ヒロインは絶頂する（イく）たびに体重が増える体質（または呪い・魔法）。食べ物では太らない。絶頂の瞬間、熱が下腹から全身へ広がり、おなか・胸・お尻・太ももがその場でむくっと膨らむ。服のボタンが張りつめる・下着が食い込む・帯やベルトがきしむなど、イった直後の体の変化をその場で具体的に描く。何度もイけば、そのぶん太る。", "絶頂", "イったこと（絶頂したこと）", "イっても声を殺し、シーツや指を噛んでこらえ、イってなどいない・平気だと言い張って平気なふりをする（言い張る台詞はヒロイン自身の口調で）。イきそうになると限界まで我慢する", "イくたびに、おなかがぷくっと前にせり出し、服が張りつめて体が目に見えて膨らむ"], ["cum", "中に出されるたびに太る", "ヒロインは中に出される（精液を注がれる）たびに、それが脂肪に変わって体重が増える体質（または呪い・魔法）。食べ物では太らない。注がれた熱がおなかの奥から広がり、下腹・お尻・太もも・胸の順にふくらんでいく。出されたあとの体の変化をその場で具体的に描く。", "中出し", "注がれて感じてしまったこと（注がれると太る体質であること）", "注がれて感じても平気な顔を取り繕い、なんともない・太ってなどいないと言い張る（言い張る台詞はヒロイン自身の口調で）", "注がれるたびに、下腹がぽこっとふくらみ、腰回りの肉がむちっと増えていく"], ["love", "ときめくたびに太る", "ヒロインはときめく（「かわいい」「好き」と言われる・甘やかされる・キスされる）たびに体重が増える体質（または呪い・魔法）。食べ物では太らない。胸がきゅんとした瞬間、体がふわっと膨らむ。ときめくたびの小さな変化と、それが積み重なった体を具体的に描く。", "ときめき", "ときめいたこと（相手を好きだという気持ち）", "ときめいても顔に出さないよう取り繕い、嬉しくなどない・なんとも思っていないと言い張る（言い張る台詞はヒロイン自身の口調で）", "ときめくたびに、頬やおなかがふわっとふくらみ、服がきゅっときつくなる"], ["lie", "嘘をつくたびに太る", "ヒロインは嘘をつくたびに体重が増える体質（または呪い）。食べ物では太らない。嘘を口にした瞬間、おなかや頬、お尻がぷくっとふくらむ。ごまかそうと嘘を重ねるほど太っていく。", "嘘", "嘘をついていること（嘘をつくと太る体質であること）", "太ったことまで嘘でごまかそうとし、太ってなどいない・気のせいだと言い張る（言い張る台詞はヒロイン自身の口調で）", "嘘をつくたびに、言い終わる前から体がぷくっと膨らむ"], ["energy", "精気・魔力を吸うたびに太る", "ヒロインは相手の精気（魔力・生命力）を吸うたびに、それが脂肪に変わって体重が増える体質（サキュバス・魔族・呪いなど）。食べ物では太らない。キスや交わりで精気を取り込むと、満ちた力が体の中で肉に変わり、胸・お尻・おなかがむっちりとふくらむ。吸ったあとの体の変化をその場で具体的に描く。", "精気を吸うこと", "精気を吸ってしまったこと（吸うと太ること）", "吸ったことを隠し、何もしていない・休んでいただけだと言い張る（言い張る台詞はヒロイン自身の口調で）", "吸うたびに、体がむちっと張りつめ、服の縫い目がきしむ"]];
-const HIDE_STEPS = ["（第1〜2話）相手はまだ仕組みに気づいていない。ヒロインは必死にごまかし、相手は少し太ったかな、と気のせいかと思う程度。ただし読者には、体の変化で嘘がばれているのが分かるように描く。", "（第3〜4話）相手が怪しみ始め、目の前で体が膨らむ瞬間を見てしまう。ヒロインはそれでも否定し続け、相手はわざと確かめようとする。", "（第5話以降）もう隠しきれない。相手は仕組みを知っていて、ヒロインが強がるたびに膨らんだ体を見て指摘する。強がりと我慢がそのまま二人の遊びになり、我慢しきれずにばれる瞬間がいちばんの見せ場。"];
+const HIDE_STEPS = ["（はじめの1〜2話）相手はまだ仕組みに気づいていない。ヒロインは必死にごまかし、相手は少し太ったかな、と気のせいかと思う程度。ただし読者には、体の変化で嘘がばれているのが分かるように描く。", "（3〜4話目）相手が怪しみ始め、目の前で体が膨らむ瞬間を見てしまう。ヒロインはそれでも否定し続け、相手はわざと確かめようとする。", "（5話目以降）もう隠しきれない。相手は仕組みを知っていて、ヒロインが強がるたびに膨らんだ体を見て指摘する。強がりと我慢がそのまま二人の遊びになり、我慢しきれずにばれる瞬間がいちばんの見せ場。"];
 const gainCause = s => GAIN_CAUSES.find(c => c[0] && c[0] === (s.gainCause || '')) || GAIN_CAUSES[0];
 function gainBlock(s, cur, level) {
   const c = gainCause(s);
@@ -410,10 +410,47 @@ function hideBlock(s, no) {
   lines.push(mode === 'grow' ? '・' + HIDE_STEPS[no <= 2 ? 0 : no <= 4 ? 1 : 2] : '・毎話、「隠そうとする → 我慢する → 体の変化でばれる」の流れを山場に入れる。');
   return lines.join('\n');
 }
+// 途中で太り方を変えたとき、前の太り方（最初の設定やあらすじ）に引っ張られないようにする（app.py の switch_block と同じ）
+const gainMark = s => ({cause: s.gainCause || '', method: String(s.method || '').trim()});
+const sameGain = (a, b) => a.cause === b.cause && a.method === b.method;
+function gainName(g) {
+  const c = GAIN_CAUSES.find(c => c[0] === (g.cause || '')) || GAIN_CAUSES[0];
+  return `「${c[1]}」` + (g.method ? `（太らせ方：${g.method}）` : '');
+}
+function gainSince(work) {
+  const now = gainMark(work.settings);
+  let since = 1;
+  for (const c of work.chapters || []) if (c.gain && !sameGain(c.gain, now)) since = c.no + 1;
+  return since;
+}
+// 太り方の種類だけ変えて、太らせ方の文が切り替え前のまま残っているか（残っていれば使わない）
+function staleMethod(work) {
+  const since = gainSince(work);
+  if (since <= 1) return false;
+  const old = work.chapters[since - 2].gain, now = gainMark(work.settings);
+  return !!now.method && old.cause !== now.cause && old.method === now.method;
+}
+function switchBlock(work, no) {
+  const since = gainSince(work);
+  if (since <= 1) return '';
+  const old = work.chapters[since - 2].gain;
+  let now = gainMark(work.settings);
+  if (staleMethod(work)) now = Object.assign({}, now, {method: ''});
+  const lines = [`・第${since - 1}話までは${gainName(old)}で太ってきた。第${since}話からは太り方が${gainName(now)}に変わった。`,
+    '・【物語の筋】【シチュエーション】【心境変化】【これまでのあらすじ】【直前話の末尾】などに前の太り方の描写が残っていても、それは切り替え前の設定・出来事。' +
+    'この話では前の太り方で体重を増やさず、新しい太り方だけで太らせる。前の太り方の場面を山場や太る原因として繰り返さない。'];
+  if (old.method && old.method !== now.method) lines.push(`・前の太らせ方（${old.method}）は使わない。`);
+  lines.push(no === since
+    ? '・この話が切り替わって最初の話。序盤で、太り方が変わるきっかけ（体質の変化・呪いや魔法・習慣や状況の変化など、世界観に合うもの）を描き、ヒロインが新しい太り方に気づいて戸惑う様子を入れる。'
+    : `・切り替えは第${since}話で済んでいる。きっかけを説明し直さず、新しい太り方のまま話を進める。`);
+  return lines.join('\n');
+}
 function buildMessages(work, plan = '', favs = null) {
   if (favs === null) favs = loadFavs();
-  const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1, n = charsTarget(s);
-  const summaries = chapters.map(c => `第${c.no}話 (${c.startWeight}→${c.endWeight}kg): ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
+  const chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1;
+  const s = staleMethod(work) ? Object.assign({}, work.settings, {method: ''}) : work.settings, n = charsTarget(s);
+  const since = gainSince(work), sw = switchBlock(work, nextNo), hide = hideBlock(s, nextNo - since + 1);
+  const summaries = chapters.map(c => `第${c.no}話 (${c.startWeight}→${c.endWeight}kg)${c.no < since ? '［前の太り方］' : ''}: ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
   const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-800) : '';
   const style = (s.narrationStyle || 'heroine') === 'heroine'
     ? '文体はヒロイン一人称（朗読向け）：地の文はすべてヒロインの「私」による状況説明と独白。台詞は基本ヒロインのものとし、相手の言動はヒロインの語りを通して伝える（相手の台詞は要所に入れ、短く生き生きと書く。地の文は増やさない）。体重や体の変化もヒロイン自身が実況・感想として語る。一文を短くし、改行を多めに。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「彼の、手が、おなかを、揉んだ。」→良い例：「彼の手がおなかを揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。'
@@ -428,8 +465,8 @@ function buildMessages(work, plan = '', favs = null) {
 【体重の進め方】${paceBlock(s, cur)}
 【今の体型】
 ${bodyBlock(s, cur)}
-${gainBlock(s, cur, parseInt(s.eroLevel || 0)) ? '【太る仕組み】\n' + gainBlock(s, cur, parseInt(s.eroLevel || 0)) : '【太らせ方】' + v(s.method)}
-${hideBlock(s, nextNo) ? '【隠す・ばれる】\n' + hideBlock(s, nextNo) + '\n' : ''}【重視部位】${v(s.focusParts)}
+${gainBlock(s, cur, parseInt(s.eroLevel || 0)) ? '【太る仕組み】\n' + gainBlock(s, cur, parseInt(s.eroLevel || 0)) : '【太らせ方】' + (s.method || '（おまかせ）')}
+${sw ? '【太り方の切り替え】\n' + sw + '\n' : ''}${hide ? '【隠す・ばれる】\n' + hide + '\n' : ''}【重視部位】${v(s.focusParts)}
 【心境変化】${v(s.mindset)}
 【エロ度】${parseInt(s.eroLevel || 0)}/5：${ERO_TEXT[parseInt(s.eroLevel || 0)] || ''}
 【官能表現の書き方】
@@ -641,7 +678,7 @@ function parseResult(raw, work) {
   if (weight === null) weight = cur + pace / 2;
   weight = Math.max(cur, Math.min(weight, cur + pace * 1.15, target > cur ? target : weight));
   if (!summary) summary = text.replace(/\s+/g, ' ').slice(0, 150);
-  return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: round1(weight), summary: onaka(dejunk(summary))};
+  return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: round1(weight), summary: onaka(dejunk(summary)), gain: gainMark(s)};
 }
 function relinkWeights(work) {
   let prev = Number(work.settings.initialWeight);
@@ -807,7 +844,7 @@ async function route(method, path, body, signal) {
     if (path === '/api/works') {
       const works = getWorks(); let w = body;
       if (!w.id) { w.id = Math.max(0, ...works.map(x => x.id)) + 1; w.chapters = []; delete w.stage; delete w.generating; works.push(w); }
-      else { const old = findWork(works, w.id); old.title = w.title ?? old.title; old.settings = w.settings ?? old.settings; relinkWeights(old); w = old; }
+      else { const old = findWork(works, w.id); (old.chapters || []).forEach(c => { if (!c.gain) c.gain = gainMark(old.settings); }); old.title = w.title ?? old.title; old.settings = w.settings ?? old.settings; relinkWeights(old); w = old; }
       saveWorks(works); return json(w);
     }
     if ((m = path.match(/^\/api\/works\/(\d+)\/stop$/))) { const ac = STOP.get(+m[1]); if (ac) ac.abort(); return json({ok: true}); }
@@ -910,7 +947,7 @@ window.NM = {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 // テスト用
-window.NM._test = {dejunk, eroStyleBlock, roleBlock, gainBlock, hideBlock, bodyStats, onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
+window.NM._test = {switchBlock, gainSince, dejunk, eroStyleBlock, roleBlock, gainBlock, hideBlock, bodyStats, onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
 })();
 
 </script>
