@@ -417,7 +417,6 @@ function hideBlock(s, no) {
 }
 // 途中で太り方を変えたとき、前の太り方（最初の設定やあらすじ）に引っ張られないようにする（app.py の switch_block と同じ）
 const gainMark = s => ({cause: s.gainCause || '', method: String(s.method || '').trim()});
-const sameGain = (a, b) => a.cause === b.cause && a.method === b.method;
 function gainName(g) {
   const c = GAIN_CAUSES.find(c => c[0] === (g.cause || '')) || GAIN_CAUSES[0];
   return `「${c[1]}」` + (g.method ? `（太らせ方：${g.method}）` : '');
@@ -425,7 +424,7 @@ function gainName(g) {
 function gainSince(work) {
   const now = gainMark(work.settings);
   let since = 1;
-  for (const c of work.chapters || []) if (c.gain && !sameGain(c.gain, now)) since = c.no + 1;
+  for (const c of work.chapters || []) if (c.gain && c.gain.cause !== now.cause) since = c.no + 1;   // 種類が変わったときだけ切り替え（文の足し引き・並べ替えは切り替えにしない）
   return since;
 }
 // 太り方の種類だけ変えて、太らせ方の文が切り替え前のまま残っているか（残っていれば使わない）
@@ -1121,8 +1120,10 @@ function pickAll(k){return pickGroups(k).flatMap(g=>g[1].map(x=>x[1]))}
 // 保存済みの選択（picks）が無い昔の作品は、文から選択肢を探す。見つからない部分は「前の入力」として残す
 function initPicks(s){pk={};pkOld={};for(const k in PICK){const all=pickAll(k);let v=s.picks&&Array.isArray(s.picks[k])?s.picks[k].slice():null;
  if(!v){const t=String(s[k]||'').trim();v=[];
-  if(t){if(PICK[k].max===1||all.includes(t))v=[t];else{let rest=t;for(const o of [...all].sort((a,b)=>b.length-a.length))if(rest.includes(o)){v.push(o);rest=rest.replace(o,'')}
-   rest=rest.replace(/[、,，\s]*([、,，])[、,，\s]*/g,'、').replace(/^[、\s]+|[、\s]+$/g,'');if(rest)v.push(...rest.split('、').filter(Boolean))}}}
+  if(t){if(PICK[k].max===1||all.includes(t))v=[t];else{let rest=t;const hit=[];
+   for(const o of [...all].sort((a,b)=>b.length-a.length)){const i=rest.indexOf(o);if(i>=0){hit.push([i,o]);rest=rest.slice(0,i)+'\0'.repeat(o.length)+rest.slice(i+o.length)}}
+   for(const m of rest.matchAll(/[^\0、,，]+/g)){const x=m[0].trim();if(x)hit.push([m.index,x])}
+   v=hit.sort((a,b)=>a[0]-b[0]).map(x=>x[1])}}}
  pk[k]=v;pkOld[k]=v.filter(t=>!all.includes(t))}}
 function pickText(k){return pk[k].join(PICK[k].join||'')}
 function pickHint(k){const m=PICK[k].max;return m===1?'1つ選ぶ':m?`${m}つまで組み合わせ`:'いくつでも組み合わせ'}
