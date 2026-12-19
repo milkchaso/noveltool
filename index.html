@@ -303,6 +303,29 @@ function eroStyleBlock(s, level) {
   return lines.join('\n');
 }
 
+const BOTE_NG = '出産・陣痛・破水・お産の場面、妊娠による不調（つわり・吐き気・体調不良・病院で問題を告げられる等）';
+function boteOn(s) { return !!s.bote; }
+function boteSince(work) { let since = 1; for (const c of work.chapters || []) if (!c.bote) since = c.no + 1; return since; }
+function boteBlock(work, no) {
+  const s = work.settings;
+  if (!boteOn(s)) return '';
+  const since = boteSince(work), cause = String(s.boteCause || '').trim();
+  const lines = ['・ボテ腹とは、妊婦の安定期〜臨月のように、前へ丸く大きくせり出して張りつめたおなか。大きさは基本この範囲（安定期〜臨月）で描く。',
+    '・ボテ腹になる理由：' + (cause ? cause : '【世界観・舞台】【物語の筋】【相手】に合うものを選ぶ（相手の子を授かる、魔法・呪い・薬・神の祝福など）。') + '一度決めた理由はずっと変えない。',
+    `・書かないこと：${BOTE_NG}。物語の最後までおなかは大きいまま、出産には至らない。`,
+    '・書いてよいこと・書くこと：おなかの重さ、足元が見えない、立ったり座ったりするのに手をつく・腰を支える、服やボタンがおなかで前に張る、ぴんと張った肌とせり出したへそ、おなかを撫でる・撫でられる、中で動く感覚（妊娠なら胎動）。重いのは不調ではなく、大きなおなかの実感として描く。',
+    '・体重の数字はこれまでどおり【体重】【体重の進め方】に従う。ボテ腹の重さを数字に足したり、ボテ腹のせいで体重が増えた・減ったと書いたりしない（体重とボテ腹のつじつまは気にしなくてよい）。',
+    '・脂肪の肉付きは【今の体型】のとおりで、ボテ腹はその上に別に乗っている。【今の体型】の「お腹は平ら」「まだ書かないこと」などは脂肪の話で、ボテ腹の丸いせり出しには当てはまらない。脂肪のやわらかい肉と、ボテ腹のかたく張った丸みを書き分ける。'];
+  if (parseInt(s.eroLevel || 0) >= 1) lines.push('・触れ合いでは大きなおなかを中心に置く：おなかを撫でながら、おなかを抱えた横向き・後ろから・座位・騎乗位など、おなかがつかえる大きさに合わせた体勢にする。');
+  if (no === since) lines.push(`・この第${no}話が、ヒロインがボテ腹になる話。話の始まりのヒロインはまだボテ腹ではない（おなかは【今の体型】どおり）。`,
+    '・序盤〜中盤で理由になる出来事が起き、おなかが目に見えて少しずつ膨らんでいく様子を段階ごとに描く。話の終わりには、安定期〜臨月の大きなボテ腹になっている。',
+    '・話の中の時間は世界観に合わせてよい（魔法などで一晩〜数日で膨らむ、または数か月を早送りで描く）。',
+    '・膨らんでいくおなかへのヒロインの驚き・戸惑い・照れと、相手の反応を丁寧に描く。');
+  else lines.push(`・ヒロインは第${since}話でボテ腹になった。この話は最初から最後までボテ腹のまま過ごす。`,
+    '・ボテ腹になった理由を説明し直さない。おなかが平らに戻る・小さくなる展開、ボテ腹でない場面は書かない（大きさは臨月前後を保つか、少しずつ張りを増す程度）。',
+    '・ボテ腹で過ごす日常（重さ・動きにくさ・服選び・相手に支えられる・甘やかされる）と、ボテ腹ならではの官能を描く。');
+  return lines.join('\n');
+}
 function eroMust(level) { return level >= 3 ? '相手との性行為（本番）の場面を必ず1回入れること。話の後半の山場として、触れ合いの始まりから絶頂、事後まで途中で切らずに書く。キスや前戯・寸止めだけで終わらせたり、暗転・場面転換・翌朝への飛ばしで省略したりしない。本文のおよそ3〜4割をこの場面に充てる。流れの目安：前半＝日常・食事・体重測定、後半＝性行為。' : level === 2 ? '相手との性的な触れ合い（キスや愛撫）の場面を1つ入れること。' : ''; }
 function eroUser(level, partner) { return level >= 3 ? 'この話では相手との性行為の場面を、省略せず最後まで書いてください。' : ''; }
 function charsTarget(s) { let n = parseInt(Number(s.charsTarget || DEFAULT_CHARS)); if (!isFinite(n)) n = DEFAULT_CHARS; return Math.max(500, Math.min(n, 20000)); }
@@ -346,11 +369,11 @@ const PLAN_MAX = 2000;
 const cleanPlan = p => String(p || '').trim().slice(0, PLAN_MAX);
 const planBlock = plan => plan ? '【この話の展開メモ（作者の指定・最優先）】この話は、下のメモの展開どおりに書く。メモにある出来事・場所・プレイ・台詞・結末は、書かれた順番ですべて本文に入れ、省略したり別の展開に差し替えたりしない。メモは設定のどの項目よりも優先する。【物語の筋】【シチュエーション】【今回のプレイ】【二人の関係・攻めと受け】【隠す・ばれる】【必須要素】の流れの目安・【体重の進め方】などと食い違うときは、必ずメモに合わせる（例：メモにプレイが書いてあればそのプレイを使い、【今回のプレイ】は使わない）。メモに書かれていない部分だけ、設定に沿って補う。\n' + plan : '';
 // ---------------------------------------------------------------- 「腹」→「おなか」（app.py の onaka と同じ）
-const ONAKA_RULE = "おなかは必ずひらがなで「おなか」と書く（ヒロインの台詞・語り・地の文すべて）。「腹」一文字や「お腹」とは書かない（例：「腹を撫でる」→「おなかを撫でる」）。三段腹・下腹・脇腹・満腹のような熟語はそのまま使ってよい。";
+const ONAKA_RULE = "おなかは必ずひらがなで「おなか」と書く（ヒロインの台詞・語り・地の文すべて）。「腹」一文字や「お腹」とは書かない（例：「腹を撫でる」→「おなかを撫でる」）。三段腹・下腹・脇腹・満腹・ボテ腹のような熟語はそのまま使ってよい。";
 const ONAKA_SUBS = [
   [/お腹/g, 'おなか'], [/(?<![一-鿿々])腹の底/g, 'おなかの奥'],
   [/(?<![一-鿿々])腹が減っ/g, 'おなかがすい'], [/(?<![一-鿿々])腹減っ/g, 'おなかすい'], [/(?<![一-鿿々])腹が減る/g, 'おなかがすく'],
-  [/(?<![一-鿿々])腹(?![一-鿿々ぺペ])(?!が立|を立|を括|をくく|を割|に据|が据|を決|をき|の虫|を探|を肥|を切|が黒|を痛)/g, 'おなか'],
+  [/(?<![一-鿿々])(?<!ボテ)腹(?![一-鿿々ぺペ])(?!が立|を立|を括|をくく|を割|に据|が据|を決|をき|の虫|を探|を肥|を切|が黒|を痛)/g, 'おなか'],
 ];
 function onaka(text) { for (const [r, b] of ONAKA_SUBS) text = text.replace(r, b); return text; }
 const PARTNER_VOICE = ["相手の台詞は【相手】の設定（立場・年齢・性格・二人の距離感・相手の口調）から、一人称（俺・僕など）・語尾・ヒロインの呼び方を決め、最初から最後まで統一する。【ヒロイン】の口調とは混ぜない。", "相手の台詞を説明口調・丁寧すぎる言い方・決まり文句（「大丈夫？」「気持ちいい？」「かわいいよ」だけの繰り返し）にしない。生身の人間が好きな相手に話すような、感情の乗った話し言葉にする：言いかけてやめる・照れる・笑う・ツッコむ・息が上がる・思わず本音が漏れる。キャラに合うならくだけたタメ口でよく、堅い口調のキャラでも興奮すると素が出る。", "相手にも感情と欲がある。ヒロインの体の変化を見たとき・触れたとき・エッチの最中は、驚き・興奮・からかい・愛おしさを、その場の状況に合った具体的な言葉で口にする（温度の目安：「やば……」「ちょ、待って」「かわいすぎだろ」。言い回しはそのまま使わず、相手の口調に直す）。", "同じ台詞・同じ褒め言葉を何度も繰り返さず、場面ごとに言い方を変える。"];
@@ -453,7 +476,7 @@ function buildMessages(work, plan = '', favs = null) {
   if (favs === null) favs = loadFavs();
   const chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1;
   const s = staleMethod(work) ? Object.assign({}, work.settings, {method: ''}) : work.settings, n = charsTarget(s);
-  const since = gainSince(work), sw = switchBlock(work, nextNo), hide = hideBlock(s, nextNo - since + 1);
+  const since = gainSince(work), sw = switchBlock(work, nextNo), hide = hideBlock(s, nextNo - since + 1), bote = boteBlock(work, nextNo);
   const summaries = chapters.map(c => `第${c.no}話 (${c.startWeight}→${c.endWeight}kg)${c.no < since ? '［前の太り方］' : ''}: ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
   const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-800) : '';
   const style = (s.narrationStyle || 'heroine') === 'heroine'
@@ -470,7 +493,7 @@ function buildMessages(work, plan = '', favs = null) {
 【今の体型】
 ${bodyBlock(s, cur)}
 ${gainBlock(s, cur, parseInt(s.eroLevel || 0)) ? '【太る仕組み】\n' + gainBlock(s, cur, parseInt(s.eroLevel || 0)) : '【太らせ方】' + (s.method || '（おまかせ）')}
-${sw ? '【太り方の切り替え】\n' + sw + '\n' : ''}${hide ? '【隠す・ばれる】\n' + hide + '\n' : ''}【重視部位】${v(s.focusParts)}
+${sw ? '【太り方の切り替え】\n' + sw + '\n' : ''}${hide ? '【隠す・ばれる】\n' + hide + '\n' : ''}${bote ? '【ボテ腹】\n' + bote + '\n' : ''}【重視部位】${v(s.focusParts)}
 【心境変化】${v(s.mindset)}
 【エロ度】${parseInt(s.eroLevel || 0)}/5：${ERO_TEXT[parseInt(s.eroLevel || 0)] || ''}
 【官能表現の書き方】
@@ -479,7 +502,7 @@ ${sensualBlock(parseInt(s.eroLevel || 0), bodyStats(s, cur).fat_index < SLIM_FAT
 ${eroStyleBlock(s, parseInt(s.eroLevel || 0)) ? '【作風（エロゲ・エロ漫画風）】\n' + eroStyleBlock(s, parseInt(s.eroLevel || 0)) + '\n' : ''}${roleBlock(s, parseInt(s.eroLevel || 0), nextNo) ? '【二人の関係・攻めと受け】\n' + roleBlock(s, parseInt(s.eroLevel || 0), nextNo) + '\n' : ''}【おほ声】${s.ohoVoice ? OHO_TEXT : OHO_NO_TEXT}
 【今回のプレイ】${plan ? '（展開メモにプレイや場面が書かれていれば、そちらを使い、ここは使わない）' : ''}${favPlayBlock(parseInt(s.eroLevel || 0), nextNo, s, cur, favs) || playBlock(parseInt(s.eroLevel || 0), nextNo)}
 【シチュエーション】${v(s.situations)}
-【NG（絶対に書かない）】${v(s.ngItems)}
+【NG（絶対に書かない）】${v(s.ngItems)}${boteOn(s) ? (String(s.ngItems || '').trim() ? '、' : '') + BOTE_NG : ''}
 【文体】${style}
 【必須要素】体重測定の場面と、服がきつくなる描写を入れること。${eroMust(parseInt(s.eroLevel || 0))}
 【長さ】本文は約${n}字（${Math.floor(n * 0.85)}〜${Math.floor(n * 1.15)}字）。短く切り上げず、場面を積み重ねて書き切ること。
@@ -682,7 +705,7 @@ function parseResult(raw, work) {
   if (weight === null) weight = cur + pace / 2;
   weight = Math.max(cur, Math.min(weight, cur + pace * 1.15, target > cur ? target : weight));
   if (!summary) summary = text.replace(/\s+/g, ' ').slice(0, 150);
-  return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: round1(weight), summary: onaka(dejunk(summary)), gain: gainMark(s)};
+  return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: round1(weight), summary: onaka(dejunk(summary)), gain: gainMark(s), bote: boteOn(s)};
 }
 function relinkWeights(work) {
   let prev = Number(work.settings.initialWeight);
@@ -1049,6 +1072,11 @@ const GAIN_CAUSES=[["", "食べて太る（いつもどおり）"], ["climax", "
 function gainHtml(s){return `<div class="plan" style="margin:10px 0"><b>🔥 太る仕組み・隠しごと</b><small class="favhint">　食べる以外で太らせたいときに。食べる以外を選ぶと「太らせ方」の欄は補足として渡します。イク・中に出される系はエロ度3以上がおすすめ</small>`+
  `<label>何をすると太る？</label>`+optHtml('f_gainCause',GAIN_CAUSES,s.gainCause)+`<label>ヒロインは隠す？</label>`+optHtml('f_hideMode',HIDE_MODES,s.hideMode)+
  `<small class="favhint">「隠す」にすると、ヒロインは言わないふり・我慢をするけれど、太っていく体でばれる話になります（だんだんばれる：1〜2話はごまかせる→3〜4話で怪しまれる→5話以降はもう隠せない）</small></div>`}
+function boteHtml(s){return `<div class="plan" style="margin:10px 0"><b>🤰 ボテ腹</b><small class="favhint">　オンにすると、次の話でヒロインが設定に沿ってボテ腹（安定期〜臨月の大きなおなか）になり、そのあとの話はずっとボテ腹で過ごします。出産や妊娠の不調は書きません。体重の数字はこれまでどおり</small>`+
+ `<label><input type="checkbox" id="f_bote" ${s.bote?'checked':''} style="width:auto"> ボテ腹あり</label>`+
+ `<label>ボテ腹になる理由（空ならおまかせ：世界観に合わせて決めます）</label><input id="f_boteCause" value="${esc(s.boteCause||'')}" placeholder="例：彼との子を授かる／豊穣の女神の祝福／魔法薬の副作用">`+
+ (s.bote&&cur&&cur.chapters.some(c=>c.bote)?`<small class="favhint">第${boteSince()}話でボテ腹になりました。いまはボテ腹のまま話が進みます</small>`:'')+`</div>`}
+function boteSince(){let n=1;cur.chapters.forEach(c=>{if(!c.bote)n=c.no+1});return n}
 function optHtml(id,list,v){return `<select id="${id}">`+list.map(([k,l])=>`<option value="${k}" ${(v||'')===k?'selected':''}>${esc(l)}</option>`).join('')+`</select>`}
 function roleHtml(s){return `<div class="plan" style="margin:10px 0"><b>💞 二人の関係</b><small class="favhint">　太ることへの気持ち（心境変化）とは別に、恋愛・エッチの場面での迫り方を決めます</small>`+
  `<label>ヒロインの攻め・受け</label>`+optHtml('f_herRole',HER_ROLES,s.herRole)+`<label>相手（あなた側）のタイプ</label>`+optHtml('f_partnerRole',PARTNER_ROLES,s.partnerRole)+
@@ -1236,14 +1264,14 @@ ${planHtml()}
 <div id="reader">${readerHtml()}</div>`)+
 pane('chara',storyHtml()+charaHtml()+TAB_FIELDS.chara.map(fieldHtml).join('')+saveRow(` <button class="sub" onclick="pickRandom()">🎲 空いてる欄をおまかせ</button> <button class="sub" onclick="yui()">結衣プリセット</button> <button class="sub" onclick="delWork()">作品を削除</button>`))+
 pane('weight',TAB_FIELDS.weight.map(fieldHtml).join('')+saveRow())+
-pane('plot',`<small class="favhint">選んだものを組み合わせて設定になります（ボタンを押すと選ぶ・もう一度押すと外す）。下の灰色の欄が実際に使われる文です。</small><p><button class="sub mini" onclick="pickRandom()">🎲 空いてる欄をおまかせ</button></p>`+TAB_FIELDS.plot.map(fieldHtml).join('')+gainHtml(s)+roleHtml(s)+
+pane('plot',`<small class="favhint">選んだものを組み合わせて設定になります（ボタンを押すと選ぶ・もう一度押すと外す）。下の灰色の欄が実際に使われる文です。</small><p><button class="sub mini" onclick="pickRandom()">🎲 空いてる欄をおまかせ</button></p>`+TAB_FIELDS.plot.map(fieldHtml).join('')+gainHtml(s)+boteHtml(s)+roleHtml(s)+
 `<label>エロ度 (0-5): <span id="erov">${s.eroLevel}</span></label><input type="range" min="0" max="5" id="f_eroLevel" value="${s.eroLevel}" oninput="document.getElementById('erov').textContent=this.value">
 <label><input type="checkbox" id="f_ohoVoice" ${s.ohoVoice?'checked':''} style="width:auto"> おほ声あり</label>
 <label><input type="checkbox" id="f_autoPunct" ${s.autoPunct!==false?'checked':''} style="width:auto"> 書き終わったら読点（、）を自動で整える</label>
 <label>作風</label>`+optHtml('f_eroStyle',ERO_STYLES,s.eroStyle)+`<small class="favhint">エロゲ・エロ漫画風：日常は短めにすぐエッチへ、台詞・♡・擬音・心の声多め、「だめなのに…」からの快楽堕ち、決めの一枚絵、次回への引き</small>
 <label>文体</label><select id="f_narrationStyle"><option value="heroine" ${s.narrationStyle==='heroine'?'selected':''}>ヒロイン一人称（朗読向け）</option><option value="standard" ${s.narrationStyle==='standard'?'selected':''}>三人称</option></select>`+saveRow())+
 pane('play',favPaneHtml(s,saveRow()))}
-function collect(){const s={...cur.settings};F.forEach(([k])=>{if(PICK[k])s[k]=pickText(k);else if($('f_'+k))s[k]=$('f_'+k).value});s.picks=JSON.parse(JSON.stringify(pk));s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.autoPunct=$('f_autoPunct').checked;s.narrationStyle=$('f_narrationStyle').value;s.playMode=$('f_playMode').value;['herRole','partnerRole','affection','gainCause','hideMode','eroStyle'].forEach(k=>{if($('f_'+k))s[k]=$('f_'+k).value});NUMS.forEach(k=>{if(k==='bodyFat'&&s[k]==='')return;s[k]=+s[k]});cur.title=s.title;return s}
+function collect(){const s={...cur.settings};F.forEach(([k])=>{if(PICK[k])s[k]=pickText(k);else if($('f_'+k))s[k]=$('f_'+k).value});s.picks=JSON.parse(JSON.stringify(pk));s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.autoPunct=$('f_autoPunct').checked;s.narrationStyle=$('f_narrationStyle').value;if($('f_bote'))s.bote=$('f_bote').checked;s.playMode=$('f_playMode').value;['herRole','partnerRole','affection','gainCause','hideMode','eroStyle','boteCause'].forEach(k=>{if($('f_'+k))s[k]=$('f_'+k).value});NUMS.forEach(k=>{if(k==='bodyFat'&&s[k]==='')return;s[k]=+s[k]});cur.title=s.title;return s}
 async function saveWork(){cur.settings=collect();await api('/api/works','POST',{id:cur.id,title:cur.title,settings:cur.settings});await load();alert('保存しました')}
 async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',partnerSpeech:'',world:'',storyline:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,autoPunct:true,narrationStyle:'heroine',playMode:'mix',herRole:'sweet',partnerRole:'shy',affection:'deep',eroStyle:'eroge'},chapters:[]});cur=null;await load();select(w.id)}
 function yui(){cur.settings=collect();Object.assign(cur.settings,{title:'彼女の丸くなる理由',heroineName:'結衣',age:24,height:158,initialWeight:48.2,targetWeight:100,paceKg:4,eroLevel:4,ohoVoice:true,narrationStyle:'heroine'});cur.title='彼女の丸くなる理由';renderEdit()}
