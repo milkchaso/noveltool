@@ -91,6 +91,9 @@ label small{color:#888}
 details.tip{font-size:12px;color:#aaa;line-height:1.7;margin-top:4px}details.tip summary{cursor:pointer;color:#8f7fae;width:max-content}
 .manage{margin-top:26px}.manage summary{cursor:pointer;color:#999;font-size:13px}
 body.focus .savebar{display:none!important}
+.idea{background:#221d2e;border:1px solid #4a3572;border-radius:10px;padding:10px 12px;margin:8px 0 14px}.idea textarea{margin-top:6px}
+.seedrow{margin-top:4px}.seedrow small{display:inline-block;width:4em;color:#999}
+.ideacard{background:#1d1927;border-radius:8px;padding:8px 12px;margin-top:8px;font-size:13px;line-height:1.7}.ideacard h4{margin:2px 0;font-size:15px;color:#e7b}.ideacard p{margin:4px 0}
 dialog{background:#241f30;color:#eee;border:1px solid #554;border-radius:12px;width:min(560px,92vw)}
 </style></head><body>
 <header><h1>肥満化ノベルメーカー</h1><span id="bal" style="font-size:13px;color:#e7b"></span>
@@ -600,10 +603,10 @@ async function* streamLlm(messages, cfg, maxTokens, signal) {
     }
   }
 }
-async function callLlmOnce(messages, cfg, maxTokens = 300) {
+async function callLlmOnce(messages, cfg, maxTokens = 300, temperature = 0.2) {
   const r = await fetch(cfg.base_url.replace(/\/+$/, '') + '/chat/completions', {
     method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (cfg.api_key || '')},
-    body: JSON.stringify(veniceBody(cfg, {model: cfg.model, messages, max_tokens: maxTokens, temperature: 0.2})),
+    body: JSON.stringify(veniceBody(cfg, {model: cfg.model, messages, max_tokens: maxTokens, temperature})),
   });
   if (!r.ok) throw await apiError(r);
   const d = await r.json();
@@ -903,6 +906,11 @@ async function route(method, path, body, signal) {
       tpl[field] = (tpl[field] || []).filter(x => x.name !== name).concat([{name, text}]);
       saveJson(KEY.tpl, tpl); return json(tpl);
     }
+    if (path === '/api/ask') {   // アイデア出し：画面が作ったプロンプトで1回だけ聞く
+      const msgs = (body.messages || []).slice(0, 4).map(x => ({role: String(x.role || 'user'), content: String(x.content || '')}));
+      const t = await callLlmOnce(msgs, getConfig(), Math.max(200, Math.min(+body.max_tokens || 3000, 6000)), Math.max(0, Math.min(+body.temperature || 0.9, 1.3)));
+      return json({text: t.replace(/<think>[\s\S]*?<\/think>/g, '').trim()});
+    }
     if (path === '/api/favplays') { const f = cleanFavs(body.items); saveJson(KEY.fav, f); saveJson(KEY.favSeen, DEFAULT_FAVS.map(x => x.name)); return json(f); }
     if (path === '/api/templates/delete') {
       const tpl = loadJson(KEY.tpl, {}), field = String(body.field || '');
@@ -1042,7 +1050,7 @@ function boteHtml(s){const opts=BELLY.map((n,i)=>[String(i),n]);
  `<small class="favhint">例：最初「平ら」・目標「臨月のボテ腹」・5話 → 1話ごとに1段階ずつ大きくなります</small>`}
 function curW(w){return w.chapters.length?w.chapters[w.chapters.length-1].endWeight:w.settings.initialWeight}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function select(id){if(busy)return;cur=works.find(w=>w.id===id);editing=null;readNo=null;document.body.classList.remove('focus');tab=cur.chapters.length?'story':'base';renderList();renderEdit()}
+function select(id){if(busy)return;cur=works.find(w=>w.id===id);editing=null;sugg={};readNo=null;document.body.classList.remove('focus');tab=cur.chapters.length?'story':'base';renderList();renderEdit()}
 const F=[['title','タイトル','t'],['heroineName','ヒロイン名','t'],['age','年齢','n'],['height','身長cm','n'],['personality','性格','t'],['speechStyle','口調','t'],['partner','相手','t'],['partnerSpeech','相手の口調（一人称・話し方・台詞例）','t'],['world','世界観・舞台','a'],['storyline','物語の筋','a'],['initialWeight','初期体重kg','n'],['bodyFat','初期の体脂肪率%','n'],['targetWeight','目標体重kg','n'],['paceKg','1話の増加ペースkg','n'],['charsTarget','1話の目標字数','n'],['method','太らせ方','a'],['focusParts','重視部位','t'],['mindset','心境変化','a'],['situations','シチュエーション','a'],['sensualNotes','官能の味付け（好きなプレイ・雰囲気）','a'],['ngItems','NG項目','a']];
 const NUMS=['age','height','initialWeight','bodyFat','targetWeight','paceKg','charsTarget'];
 // 定番テンプレ。mode: set=置き換え / add=「、」でつなげて足す
@@ -1133,15 +1141,74 @@ function charaHtml(){return `<div class="tpl" style="margin:8px 0 4px"><select o
  CHARA.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join('')+`</select></div>`+tip('名前・年齢・身長・初期体重も含めて、キャラの設定・口調・世界観・太る仕組みをまとめて入れます（年齢は成人として扱う数字です）。入れたあと「設定を保存」してね。')}
 function storyHtml(){return `<div class="tpl" style="margin:8px 0 4px"><select onchange="applyStory(this)"><option value="">📚 物語テンプレから一式セット…</option>`+
  STORY.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join('')+`</select></div>`+tip('世界観・物語の筋・性格・口調・相手・太らせ方・シチュエーション・心境変化・官能の味付け（テンプレによっては二人の関係も）をまとめて入れます。ヒロイン名・年齢・体重はそのまま。入れたあと「設定を保存」してね。')}
-function applyStory(sel,list){const x=(list||STORY)[+sel.value];sel.value='';if(!x)return;const d=x[1];
- if(list===CHARA&&cur.chapters.length&&!confirm(`この作品にはもう${cur.chapters.length}話あります。キャラを入れ替えると、前の話のあらすじや本文の口調が混ざります。
+// ---- ざっくりアイデア → AIが設定案を3つにふくらませる
+const IDEA_SEEDS=[['舞台',['剣と魔法のファンタジー','現代日本','学園','異世界転生','中世の宮廷','和風・大正浪漫','魔王の城','南の島','近未来・SF']],
+ ['ヒロイン',['令嬢','お姫様','シスター','聖女','女騎士','メイド','エルフ','魔法使い','OL','人妻','女社長','アイドル','女子大生','女王様']],
+ ['方向',['太っていく','ボテ腹で暮らす','甘々','堕落していく','背徳','ちょっとコメディ','純愛','逆らえない立場']]];
+let ideaText='',ideaRes=[],ideaBusy=false,sugg={};
+function ideaHtml(){return `<div class="idea"><b>💡 ざっくりアイデアから作る</b><small class="favhint">　ひとことで書くと、AIが設定の案を3つにふくらませます</small>
+<textarea id="idea_t" placeholder="例：令嬢がファンタジー世界でボテ腹で暮らす" oninput="ideaText=this.value">${esc(ideaText)}</textarea>
+<details class="tip"><summary>🔖 ことばを足す</summary>`+IDEA_SEEDS.map(([g,ws])=>`<div class="seedrow"><small>${g}</small>`+ws.map(w=>`<button type="button" class="chip" onclick="ideaAdd('${w}')">${w}</button>`).join('')+`</div>`).join('')+`</details>
+<p class="acts"><button onclick="ideaGen()" id="idea_b" ${ideaBusy?'disabled':''}>${ideaBusy?'考え中…':'✨ 案を3つ出す'}</button> <button class="sub" onclick="ideaDice()">🎲 おまかせの組み合わせ</button></p>
+<div id="idea_out">${ideaCards()}</div></div>`}
+function ideaAdd(w){const t=$('idea_t');ideaText=(t.value.trim()?t.value.trim()+'・':'')+w;t.value=ideaText}
+function ideaDice(){const r=a=>a[Math.floor(Math.random()*a.length)];ideaText=IDEA_SEEDS.map(g=>r(g[1])).join('・');$('idea_t').value=ideaText}
+function ideaCards(){return ideaRes.map((d,i)=>`<div class="ideacard"><h4>${esc(d.name||'案'+(i+1))}${d.mode==='bote'?'　<small>🤰 ボテ腹</small>':'　<small>⚖️ 太る</small>'}</h4><p>${esc(d.pitch||'')}</p>
+<details class="tip"><summary>中身を見る</summary>`+[['世界観','world'],['物語の筋','storyline'],['ヒロイン','personality'],['相手','partner'],[d.mode==='bote'?'ボテ腹になる理由':'太らせ方',d.mode==='bote'?'boteCause':'method'],['心境変化','mindset'],['シチュエーション','situations'],['官能の味付け','sensualNotes']].filter(x=>d[x[1]]).map(([l,k])=>`<div><b>${l}</b>：${esc(d[k])}</div>`).join('')+`</details>
+<p class="acts"><button class="mini" onclick="ideaUse(${i})">この案で入れる</button></p></div>`).join('')}
+function jsonPart(t,open,close){t=String(t).replace(/```(?:json)?/g,'');const a=t.indexOf(open),b=t.lastIndexOf(close);if(a<0||b<a)throw new Error('AIの返事を読めませんでした。もう一度押してね');return JSON.parse(t.slice(a,b+1))}
+const asText=(v,j)=>Array.isArray(v)?v.map(x=>String(x).trim()).filter(Boolean).join(j):String(v??'').trim();
+async function ideaGen(){const idea=($('idea_t').value||'').trim();if(!idea){alert('アイデアをひとこと書いてね（🎲でもOK）');return}
+ ideaText=idea;ideaBusy=true;$('idea_b').disabled=true;$('idea_b').textContent='考え中…（30秒くらい）';
+ const sys=`あなたは肥満化・ボテ腹フェチ向け官能小説の企画担当です。ユーザーのざっくりしたアイデアから、方向性の違う連載の設定案を3つ作ります。
+登場人物はすべて成人（20歳以上）。日本語。出力はJSONの配列だけ（前置き・説明・コードブロックなし）。各案は次のキーを持つオブジェクト：
+name: 案の名前（12字以内）
+pitch: どんな話か1〜2文の紹介
+mode: ヒロインが太っていく話なら ""、おなかだけが大きくなる（妊娠・ボテ腹）話なら "bote"。アイデアに「ボテ腹」「孕」「妊娠」などがあれば "bote"
+title: 作品タイトル
+heroineName: ヒロインの名前　age: 年齢（数字・20以上）　height: 身長cm（数字）
+world: 世界観・舞台（2〜3文。体重を量る道具や食事の事情も、太る話なら入れる）
+storyline: 物語の筋（1〜2文）
+personality: ヒロインの性格（1〜2文）
+speechStyle: ヒロインの口調（一人称・語尾・台詞例1つ）
+partner: 相手の男性（立場と性格を1〜2文）
+partnerSpeech: 相手の口調（一人称・話し方・台詞例1つ）
+method: 太らせ方（短い句の配列3〜4個。boteなら []）
+focusParts: 重視部位（配列2〜3個。boteなら ["お腹"] を含める）
+boteCause: boteのときだけ、ボテ腹になる理由（1文）。太る話なら ""
+mindset: 心境変化（1〜2文）
+situations: その世界ならではのシチュエーション（短い句の配列5〜6個。具体的な場面で）
+sensualNotes: 官能の味付け（短い句の配列3〜4個）
+3つの案は、舞台の切り口やヒロインと相手の関係を変えて、選びがいがあるようにする。`;
+ try{const d=await api('/api/ask','POST',{messages:[{role:'system',content:sys},{role:'user',content:'アイデア：'+idea}],max_tokens:5000,temperature:0.95});
+  const arr=jsonPart(d.text,'[',']');if(!Array.isArray(arr)||!arr.length)throw new Error('案が空でした。もう一度押してね');
+  const ADD=['method','focusParts','situations','sensualNotes'];ideaRes=arr.slice(0,3).map(x=>{const y={...x,lists:{}};ADD.forEach(k=>{y.lists[k]=(Array.isArray(x[k])?x[k]:String(x[k]||'').split('、')).map(t=>String(t).trim()).filter(Boolean);y[k]=y.lists[k].join('、')});return y})}
+ catch(e){alert('案を出せませんでした：'+e.message)}
+ ideaBusy=false;if($('idea_out')){$('idea_out').innerHTML=ideaCards();$('idea_b').disabled=false;$('idea_b').textContent='✨ 案を3つ出す'}}
+function ideaUse(i){const x=ideaRes[i];if(!x)return;const d={};
+ for(const k of ['title','heroineName','mode','world','storyline','personality','speechStyle','partner','partnerSpeech','focusParts','mindset','situations','sensualNotes'])if(x[k]!==undefined&&String(x[k]).trim()!=='')d[k]=k==='mode'?(x.mode==='bote'?'bote':''):String(x[k]).trim();
+ for(const k in x.lists||{})if(d[k]!==undefined||k==='method')d[k]=x.lists[k];if(x.mode==='bote'||!d.method||!d.method.length)delete d.method;if(x.mode==='bote'&&x.boteCause)d.boteCause=String(x.boteCause);
+ const age=Math.round(+x.age),h=Math.round(+x.height);if(age>=20&&age<=60)d.age=age;if(h>=140&&h<=185)d.height=h;
+ applyPreset([x.name||'案'+(i+1),d],true)}
+// ---- 今の設定に合う候補をAIに提案してもらう（シチュエーションなど）
+const SUGG={situations:'シチュエーション（具体的な場面。短い句）',storyline:'物語の筋（1〜2文）',sensualNotes:'官能の味付け（短い句）'};
+async function suggest(k,btn){const s=collect(),bote=(s.mode||'')==='bote';btn.disabled=true;const old=btn.textContent;btn.textContent='考え中…';
+ const info=[['作品の種類',bote?'ボテ腹（おなかだけ大きくなる）':'太っていく'],['世界観',s.world],['物語の筋',s.storyline],['ヒロイン',(s.heroineName||'')+' '+s.personality],['相手',s.partner],[bote?'ボテ腹になる理由':'太らせ方',bote?s.boteCause:s.method],['心境変化',s.mindset],['今選んでいる'+F.find(f=>f[0]===k)[1],pickText(k)]].filter(x=>String(x[1]||'').trim()).map(x=>x[0]+'：'+x[1]).join('\n');
+ try{const d=await api('/api/ask','POST',{messages:[{role:'system',content:`あなたは肥満化・ボテ腹フェチ向け官能小説の企画担当です。登場人物はすべて成人。下の設定に合う「${SUGG[k]}」の候補を8個、日本語で出します。今選んでいるものとかぶらない、その世界・二人ならではの具体的な案にする。出力はJSON：[{"name":"ボタンに出す短い名前（10字以内）","text":"設定に入る文"}] の配列だけ。`},{role:'user',content:info||'（まだ設定が少ないので、幅広く）'}],max_tokens:2000,temperature:0.95});
+  const arr=jsonPart(d.text,'[',']').map(x=>typeof x==='string'?[x.slice(0,12),x]:[String(x.name||x.text||'').slice(0,14),String(x.text||x.name||'')]).filter(x=>x[1].trim());
+  cur.settings=s;sugg[k]=arr.concat((sugg[k]||[]).filter(x=>!arr.some(y=>y[1]===x[1]))).slice(0,16);renderEdit();
+  const el=$('pk_'+k);if(el)el.scrollIntoView({block:'center'})}
+ catch(e){alert('提案を出せませんでした：'+e.message);btn.disabled=false;btn.textContent=old}}
+function applyStory(sel,list){const x=(list||STORY)[+sel.value];sel.value='';if(!x)return;applyPreset(x,list===CHARA)}
+function applyPreset(x,whole){const d=x[1];
+ if(whole&&cur.chapters.length&&!confirm(`この作品にはもう${cur.chapters.length}話あります。キャラを入れ替えると、前の話のあらすじや本文の口調が混ざります。
 「＋ 新規作品」で新しい作品を作ってから入れるのがおすすめです。このまま入れますか？`))return;
- const filled=Object.keys(d).filter(k=>PICK[k]&&pk[k].length&&pickText(k)!==d[k]);
+ const filled=Object.keys(d).filter(k=>PICK[k]&&pk[k].length&&pickText(k)!==[].concat(d[k]).join(PICK[k].join||''));
  if(filled.length&&!confirm(`「${x[0]}」の内容で、選んである欄（${filled.length}か所）を置き換えますか？`))return;
  const s=collect();s.picks=s.picks||{};
- for(const [k,v] of Object.entries(d)){if(PICK[k]){s.picks[k]=[v];s[k]=v}else if(k==='title'){if(!s.title||s.title==='新しい作品'||titleList(s.heroineName).includes(s.title))s.title=v}else s[k]=v}
+ for(const [k,v] of Object.entries(d)){if(PICK[k]){s.picks[k]=Array.isArray(v)?v:[v];s[k]=s.picks[k].join(PICK[k].join||'')}else if(k==='title'){if(!s.title||s.title==='新しい作品'||titleList(s.heroineName).includes(s.title))s.title=v}else s[k]=v}
  cur.title=s.title;cur.settings=s;renderEdit();
- alert(`「${x[0]}」を入れました。キャラ・展開タブで確認して「設定を保存」してね`)}
+ alert(`「${x[0]}」を入れました。各タブで確認して「設定を保存」してね`)}
 // ---- 好きなプレイ（全作品共通）。体型の帯ごとに描き方を書き分ける
 const FAV_BANDS=['細身〜標準','ふっくら〜ぽっちゃり','太め〜肥満','重度の肥満〜超肥満'],FAV_BAND_OF_STAGE=[0,0,1,1,2,2,3,3];
 const STAGE_NAMES=['細身','標準','ふっくら','ぽっちゃり','太め','肥満','重度の肥満','超肥満'];
@@ -1187,6 +1254,7 @@ const TITLES=["{n}の丸くなる理由", "{n}、まるくなる", "ふくよか
 let pk={},pkOld={};
 function pickGroups(k){const seen=new Set(),out=[];
  const add=(label,items)=>{items=items.filter(x=>x[1]&&!seen.has(x[1]));items.forEach(x=>seen.add(x[1]));if(items.length)out.push([label,items])};
+ add('💡 AIの提案',sugg[k]||[]);
  add('定番',((TPL[k]||{}).items||[]).concat(PICK_MORE[k]||[]));
  add('物語テンプレから',STORY.filter(x=>x[1][k]).map(x=>[x[0],x[1][k]]));
  add('原神キャラから',CHARA.filter(x=>x[1][k]).map(x=>[x[0],x[1][k]]));
@@ -1205,7 +1273,7 @@ function pickText(k){return pk[k].join(PICK[k].join||'')}
 function pickHint(k){const m=PICK[k].max;return m===1?'1つ選ぶ':m?`${m}つまで組み合わせ`:'いくつでも組み合わせ'}
 function pickHtml(k){const t=F.find(f=>f[0]===k),groups=pickGroups(k);
  if(pkOld[k].length)groups.unshift(['いまの設定（前に入れた文）',pkOld[k].map(x=>[x.length>16?x.slice(0,16)+'…':x,x])]);
- return `<label>${t[1]}　<small>${pickHint(k)}</small></label><div class="pk" id="pk_${k}">`+groups.map(([gl,items],gi)=>
+ return `<label>${t[1]}　<small>${pickHint(k)}</small>${SUGG[k]?` <button type="button" class="sub mini" onclick="suggest('${k}',this)">💡 今の設定に合う案を出す</button>`:''}</label><div class="pk" id="pk_${k}">`+groups.map(([gl,items],gi)=>
   `<details ${gi===0||items.some(x=>pk[k].includes(x[1]))?'open':''}><summary>${esc(gl)}（${items.length}）</summary>`+
   items.map(x=>`<button type="button" class="chip ${pk[k].includes(x[1])?'on':''}" title="${esc(x[1])}" data-t="${esc(x[1])}" onclick="pickTog('${k}',this)">${esc(x[0])}</button>`).join('')+`</details>`).join('')+
   `</div><div class="pkout" id="pko_${k}">${esc(pickText(k))||'（まだ選んでない）'}</div>`}
@@ -1313,7 +1381,7 @@ ${planHtml()}
 <div id="prog" ${cur.generating?'style="display:block"':''}><span id="progmsg">${cur.generating?'✍️ 裏で書いてるよ…できたらここに出るね':'生成中…'}</span><span id="sec"></span></div>
 <div id="live"></div>
 <div id="reader">${readerHtml()}</div>`)+
-pane('base',storyHtml()+charaHtml()+modeHtml(s)+TAB_FIELDS.base.map(fieldHtml).join('')+
+pane('base',ideaHtml()+storyHtml()+charaHtml()+modeHtml(s)+TAB_FIELDS.base.map(fieldHtml).join('')+
  `<details class="manage"><summary>🗂 作品の管理</summary><p class="acts"><button class="sub" onclick="yui()">結衣プリセット</button> <button class="stop" onclick="delWork()">作品を削除</button></p></details>`)+
 pane('chara',PICKHINT+TAB_FIELDS.chara.map(fieldHtml).join('')+roleHtml(s))+
 pane('body',bote?boteHtml(s)+fieldHtml('focusParts'):PICKHINT+TAB_FIELDS.body.map(fieldHtml).join('')+gainHtml(s))+
