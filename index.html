@@ -54,6 +54,9 @@ button.mini{padding:4px 10px;font-size:12px;white-space:nowrap}
 .tabs{display:flex;gap:4px;margin:12px 0 4px;position:sticky;top:0;z-index:5;background:#17141c;padding:6px 0;overflow-x:auto}
 .tabs button{flex:1;background:#2a2438;white-space:nowrap;padding:9px 10px;border-radius:8px 8px 0 0}
 .tabs button.on{background:#7c4dbd}
+.hx{border:1px solid #554066;border-radius:8px;padding:8px 10px;margin:10px 0}
+.hx textarea{min-height:3.2em}
+.others{font-size:13px;color:#e7b;margin-top:4px}
 .who{font-size:12px;color:#aaa;margin-top:8px}
 .fav{background:#241f30;border-radius:10px;padding:10px 12px;margin:10px 0}.fav.off{opacity:.55}
 .fav .fhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fav .fhead input[type=text]{flex:1;min-width:10em}
@@ -422,6 +425,7 @@ function partnerVoice(s) {
   if (hit) lines.push('相手のタイプに合わせて：' + hit[1]);
   return lines.map(x => '・' + x).join('\n');
 }
+const VOICE_RULE_MULTI = "ヒロインが複数いる。それぞれの台詞は、最初から最後までその人の口調（一人称・語尾・相手の呼び方）で統一し、ほかのヒロインの口調・口癖と混ぜない。続けて話すときも、誰の台詞か前後の文で分かるようにする。一人称の語りは語り手の口調で統一する。このプロンプトの「」内の台詞例は意味の参考で、言い回しをそのまま使わず、必ず話す人の口調に直して書く。ほかの作品のキャラの口調・口癖を混ぜない。";
 const VOICE_RULE = "ヒロインの台詞と一人称の語りは、最初から最後まで【ヒロイン】の口調（一人称・語尾・相手の呼び方）で統一する。このプロンプトの「」内の台詞例は意味の参考で、言い回しをそのまま使わず、必ずヒロインの口調に直して書く。ほかの作品やほかのキャラの口調・口癖を混ぜない。";
 const WORLD_NOTE = "（この世界観に合わせて、道具・食べ物・服・言葉づかいを選ぶ。世界観に合わない物は出さず、体重測定もその世界にある秤などで行う）";
 
@@ -511,28 +515,117 @@ function switchBlock(work, no) {
     : `・切り替えは第${since}話で済んでいる。きっかけを説明し直さず、新しい太り方のまま話を進める。`);
   return lines.join('\n');
 }
+// ---- 複数ヒロイン（app.py と同じ）。平たい設定がメイン、settings.heroines がほかのヒロイン（最大3人）、体重は各話の extra
+const MAX_EXTRA = 3;
+const HER_ROLE_SHORT = {"sweet": "甘やかし攻め（愛情たっぷりにリードする）", "lead": "積極的に迫る攻め", "tease": "小悪魔攻め（からかって焦らす）", "shift": "最初は受け身で、話が進むほど攻めになる", "switch": "攻守交代（誘うのは自分から）", "receive": "受け（相手にリードされる）"};
+const str = x => String(x || '').trim();
+function extrasOf(s) { return (Array.isArray(s.heroines) ? s.heroines : []).filter(h => h && typeof h === 'object' && h.id).slice(0, MAX_EXTRA); }
+function castLabel(name) { return [...String(name || '').replace(/[（）()\s:：]/g, '')].slice(0, 20).join(''); }
+const adultOk = s => Number(s.age) >= 18;
+function castError(s) {
+  if (!adultOk(s)) return 'ヒロインの年齢は18歳以上にしてね';
+  const names = [castLabel(s.heroineName)];
+  for (const h of extrasOf(s)) {
+    const nm = castLabel(h.name);
+    if (!nm) return '「ほかのヒロイン」の名前が空だよ。「キャラ」タブで名前を入れてね';
+    if (!adultOk(h)) return `${nm}の年齢は18歳以上にしてね`;
+    if (names.includes(nm)) return `ヒロインの名前「${nm}」が重なっているよ。別の名前にしてね`;
+    names.push(nm);
+  }
+  return names.length > 1 && !names[0] ? 'メインのヒロインの名前を入れてね' : '';
+}
+function extraView(s, h) {
+  const init = fnum(h.initialWeight) || 48;
+  return Object.assign({}, s, {heroineName: castLabel(h.name), age: num(fnum(h.age)), height: num(fnum(h.height) || 158), personality: str(h.personality), speechStyle: str(h.speechStyle),
+    herRole: String(h.herRole || ''), initialWeight: num(init), bodyFat: fnum(h.bodyFat), targetWeight: num(fnum(h.targetWeight) || init + 50), paceKg: fnum(h.paceKg) || 4,
+    boteStart: fnum(h.boteStart), boteTarget: fnum(h.boteTarget, 5)});
+}
+function extraWeight(work, h) {
+  const cs = work.chapters || [];
+  for (let i = cs.length - 1; i >= 0; i--) { const e = (cs[i].extra || {})[h.id]; if (e) return Number(e.end); }
+  return fnum(h.initialWeight) || 48;
+}
+function castOf(work, no) {
+  const s = work.settings, chapters = work.chapters || [];
+  const cast = [{id: 'main', name: castLabel(s.heroineName), s, cur: currentWeight(work), count: no - 1, relation: '', debut: false}];
+  for (const h of extrasOf(s)) {
+    if (fnum(h.from, 1) > no) continue;
+    const count = chapters.filter(c => (c.extra || {})[h.id]).length;
+    cast.push({id: h.id, name: castLabel(h.name), s: extraView(s, h), cur: extraWeight(work, h), count, relation: str(h.relation).split('メインのヒロイン').join(cast[0].name || 'メインのヒロイン'), debut: count === 0 && no > 1});
+  }
+  if ((s.castMode || '') !== 'rotate') return cast;
+  const k = (no - 1) % cast.length;
+  return [cast[k], ...cast.slice(0, k), ...cast.slice(k + 1)];
+}
+function castBlock(cast, s, level, bote) {
+  const lead = cast[0], mode = s.castMode || '', ln = lead.name, out = [];
+  for (const o of cast.slice(1)) {
+    const x = o.s, role = level >= 1 ? HER_ROLE_SHORT[x.herRole || ''] || '' : '';
+    out.push(`■${o.name} / ${num(fnum(x.age))}歳 / ${num(fnum(x.height))}cm / 性格: ${x.personality || '（おまかせ）'} / 口調: ${x.speechStyle || '（性格に合わせる）'}` + (o.relation ? ` / 立場・関係: ${o.relation}` : '') + (role ? ` / 攻め受け: ${role}` : ''));
+    if (bote) {
+      const a = bellyAt(x, o.count), b = bellyAt(x, o.count + 1);
+      out.push(`　おなか：話の始まり「${bellyName(a)}」→ 話の終わり「${bellyName(b)}」。${BELLY_STAGES[Math.floor(b + 1e-6)][1]}`);
+    } else {
+      const st = stageInfo(o.cur, fnum(x.height, 158));
+      out.push(`　体重：現在 ${num(o.cur)}kg → この話の終わり ${num(goalWeight(x, o.cur))}kg（最終目標 ${num(x.targetWeight)}kg）・「${st.name}」の段階：${st.desc}`);
+      out.push(...fatLines(bodyStats(x, o.cur), '今の体つき：').map(l => '　' + l));
+    }
+    if (o.debut) out.push(`　${o.name}はこの話が初登場。どういう人か、どう関わることになったかが分かる場面を入れる。`);
+  }
+  const who = cast.map(c => c.name).join('・'), things = bote ? 'おなかの大きさ' : '体型・体重';
+  const rules = [`・ヒロインは${cast.length}人（${who}）。名前・一人称・口調・性格・${things}を取り違えない。誰の台詞か、誰の体のことかを、名前や呼び方で必ず分かるように書く。`,
+    `・【ヒロイン】${bote ? '【ボテ腹】の大きさ' : '【体重】【今の体型】'}は${ln}のもの。ほかのヒロインには、それぞれの欄に書いた${things}を使う。`,
+    `・${bote ? 'ボテ腹になる理由' : '太っていく理由・太らせ方'}と【重視部位】【心境変化】は全員に当てはめ、反応や気持ちの動きは性格ごとに変える（全員に同じ反応・同じ台詞をさせない）。`,
+    `・ヒロイン同士の会話や、${bote ? 'おなかの大きさを見比べる・撫で合う' : '体型を見比べる・一緒に食べる・触って確かめ合う'}といった、複数いるからこその場面を入れる。`];
+  if (lead.debut) rules.push(`・${ln}はこの話が初登場。どういう人か、どう関わることになったかが分かる場面を入れる。`);
+  if (mode === 'rotate' || mode === 'main') {
+    rules.push(`・この話の主役は${ln}。話の中心・体の変化・見せ場は${ln}に置く。ほかのヒロインは脇役で、出番は全体の3割まで。無理に全員を出さなくてよい。`
+      + (bote ? '画面に出ない間もおなかは大きくなっているので、出てきたときは今の大きさで描く。' : '画面に出ない間も体重は増えているので、出てきたときは今の体つきで描く。'));
+    if (level >= 1) rules.push(`・官能の場面の中心は${ln}と相手。ほかのヒロインは、話の流れに合うときだけ加わる。`);
+  } else {
+    rules.push('・この話には全員を登場させ、それぞれに台詞・体の変化・見せ場を用意する。一人だけに偏らせない。' + (bote ? '' : '体重測定の場面では全員の数字を出す。'));
+    if (level >= 1) rules.push('・官能の場面にも全員が関わる（一緒に、または順番に）。誰が誰に何をしているか、手や体の位置が分かるように、名前を出して描く。見ているだけの人の反応も書く。');
+  }
+  let rel = str(s.heroineRelations); if (bote) rel = boteClean(rel);
+  return '【ほかのヒロイン】\n' + out.join('\n') + '\n' + (rel ? `【ヒロイン同士の関係】${rel}\n` : '') + '【ヒロインたちの書き分け】\n' + rules.join('\n') + '\n';
+}
+function clampWeight(s, weight, cur) {
+  const pace = Number(s.paceKg ?? 4), target = Number(s.targetWeight ?? cur + pace);
+  if (weight === null) weight = cur + pace / 2;
+  return Math.max(cur, Math.min(weight, cur + pace * 1.15, target > cur ? target : weight));
+}
+function castWeight(meta, name) {
+  const m = name ? meta.match(new RegExp('体重\\s*[（(]\\s*' + name.replace(/[.*+?^${}|[\]\\]/g, '\\$&') + '\\s*[）)]\\s*[:：]\\s*([0-9]+(?:\\.[0-9]+)?)')) : null;
+  return m ? parseFloat(m[1]) : null;
+}
 function buildMessages(work, plan = '', favs = null) {
   if (favs === null) favs = loadFavs();
-  const chapters = work.chapters || [], cur = currentWeight(work), nextNo = chapters.length + 1;
+  const chapters = work.chapters || [], nextNo = chapters.length + 1;
+  let cur = currentWeight(work), bellyNo = nextNo;
   let s = staleMethod(work) ? Object.assign({}, work.settings, {method: ''}) : work.settings;
-  if (isBote(s)) { s = boteSettings(s); work = Object.assign({}, work, {settings: s}); }
+  if (isBote(s)) { s = boteSettings(s); if (extrasOf(s).length) s.heroines = extrasOf(s).map(h => Object.assign({}, h, {personality: boteClean(h.personality), speechStyle: boteClean(h.speechStyle), relation: boteClean(h.relation)})); work = Object.assign({}, work, {settings: s}); }
   const n = charsTarget(s);
   const since = gainSince(work), sw = switchBlock(work, nextNo), hide = hideBlock(s, nextNo - since + 1), bote = isBote(s), level = parseInt(s.eroLevel || 0);
-  const summaries = chapters.map(c => bote ? `第${c.no}話 (おなか：${bellyName(bellyAt(s, c.no))}): ${c.summary || ''}` : `第${c.no}話 (${c.startWeight}→${c.endWeight}kg)${c.no < since ? '［前の太り方］' : ''}: ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
+  const cast = castOf(Object.assign({}, work, {settings: s}), nextNo), lead = cast[0], multi = cast.length > 1, mainName = multi ? castLabel(s.heroineName) + ' ' : '';
+  const others = c => !multi ? '' : Object.values(c.extra || {}).map(e => `、${castLabel(e.name)} ` + (bote ? bellyName(fnum(e.belly)) : `${num(e.start)}→${num(e.end)}kg`)).join('');
+  const summaries = chapters.map(c => bote ? `第${c.no}話 (おなか：${mainName}${bellyName(bellyAt(s, c.no))}${others(c)}): ${c.summary || ''}` : `第${c.no}話 (${mainName}${c.startWeight}→${c.endWeight}kg${others(c)})${c.no < since ? '［前の太り方］' : ''}: ${c.summary || ''}`).join('\n') || '（まだ話はない。これが第1話）';
+  if (lead.id !== 'main') { s = lead.s; cur = lead.cur; bellyNo = lead.count + 1; work = Object.assign({}, work, {settings: s}); }   // 主役を交代する話では、その話の主役を【ヒロイン】の位置に置く
   const gb = gainBlock(s, cur, level);
-  const bodyPart = bote ? '【ボテ腹】\n' + boteModeBlock(work, nextNo) + '\n'
+  const bodyPart = (multi ? castBlock(cast, s, level, bote) : '') + (bote ? '【ボテ腹】\n' + boteModeBlock(work, bellyNo) + '\n'
     : `【体重】開始 ${v(s.initialWeight)}kg → 目標 ${v(s.targetWeight)}kg / 現在 ${cur}kg / この話の終わり ${num(goalWeight(s, cur))}kg\n【体重の進め方】${paceBlock(s, cur)}\n【今の体型】\n${bodyBlock(s, cur)}\n`
       + (gb ? '【太る仕組み】\n' + gb : '【太らせ方】' + (s.method || '（おまかせ）')) + '\n'
-      + (sw ? '【太り方の切り替え】\n' + sw + '\n' : '') + (hide ? '【隠す・ばれる】\n' + hide + '\n' : '');
+      + (sw ? '【太り方の切り替え】\n' + sw + '\n' : '') + (hide ? '【隠す・ばれる】\n' + hide + '\n' : ''));
   const world = String(s.world || '').trim();
   const must = (bote ? 'おなかの大きさや変化が分かる場面（撫でる・鏡で確かめる・服が合わなくなる・人に気づかれる）を入れること。' : '体重測定の場面と、服がきつくなる描写を入れること。') + eroMust(level, bote);
   const lastText = chapters.length ? chapters[chapters.length - 1].text.slice(-800) : '';
-  const style = (s.narrationStyle || 'heroine') === 'heroine'
+  const herStyle = (s.narrationStyle || 'heroine') === 'heroine';
+  const style = (herStyle
     ? '文体はヒロイン一人称（朗読向け）：地の文はすべてヒロインの「私」による状況説明と独白。台詞は基本ヒロインのものとし、相手の言動はヒロインの語りを通して伝える（相手の台詞は要所に入れ、短く生き生きと書く。地の文は増やさない）。' + (bote ? 'おなか' : '体重') + 'や体の変化もヒロイン自身が実況・感想として語る。一文を短くし、改行を多めに。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「彼の、手が、おなかを、揉んだ。」→良い例：「彼の手がおなかを揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。'
-    : '文体は三人称小説形式。地の文と台詞を使い分ける。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「彼の、手が、おなかを、揉んだ。」→良い例：「彼の手がおなかを揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。';
+    : '文体は三人称小説形式。地の文と台詞を使い分ける。読点（、）は一文に多くても2つまで。単語や文節ごとに読点で刻むのは禁止（悪い例：「彼の、手が、おなかを、揉んだ。」→良い例：「彼の手がおなかを揉んだ。」）。間や途切れは読点ではなく、句点・改行・「……」・「──」で表す。喘ぎ声も読点で刻まず、「あっ♡　んっ♡　おほっ♡」のように♡や全角スペースで区切る。')
+    + (!multi ? '' : herStyle ? `語り手は${lead.name}ひとりで、話の途中で交代しない。ほかのヒロインの言動・体の変化・気持ちは、${lead.name}が見たこと・聞いたこと・触れたこととして書き、台詞は本人の口調のまま入れる。` : 'ヒロインたちは名前で呼び分ける。');
   const system = `あなたは成人向け小説の作家です。以下の設定に厳密に従い、第${nextNo}話を書いてください。全員成人です。ヒロインは成人女性として描き、高校・中学などの学校生活や授業、学生服など未成年を連想させる描写はしないこと。
 
-【ヒロイン】${v(s.heroineName)} / ${v(s.age)}歳 / ${v(s.height)}cm / 性格: ${v(s.personality)} / 口調: ${v(s.speechStyle)}
+【ヒロイン】${v(s.heroineName)} / ${v(s.age)}歳 / ${v(s.height)}cm / 性格: ${v(s.personality)} / 口調: ${v(s.speechStyle)}${lead.relation ? ` / 立場・関係: ${lead.relation}` : ''}
 【相手】${v(s.partner)}${String(s.partnerSpeech || '').trim() ? ' / 相手の口調: ' + String(s.partnerSpeech).trim() : ''}
 【世界観・舞台】${world ? world + (bote ? BOTE_WORLD_NOTE : WORLD_NOTE) : '現代日本（指定なし）'}
 【物語の筋】${s.storyline || '（おまかせ）'}
@@ -558,9 +651,9 @@ ${planBlock(plan)}
 出力形式を厳守してください。本文の後に区切り線と管理情報を付けます（管理情報は本文に混ぜない）：
 （本文）
 ---
-${bote ? '' : '体重: XX.Xkg\n'}あらすじ: （この話の要約を150字以内で）`;
-  const sys2 = onaka(system).replace('【文体】', `【おなかの呼び方】${ONAKA_RULE}\n【口調の統一】${VOICE_RULE}\n【相手の台詞】\n${partnerVoice(s)}\n【文体】`);
-  return [{role: 'system', content: sys2}, {role: 'user', content: onaka(`第${nextNo}話を書いてください。${bote ? `この話の終わりのおなかは「${bellyName(bellyAt(s, nextNo))}」です。${boteCauseUser(s)}体重や太る描写、たくさん食べる場面は書かないでください。` : `現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。`}${eroUser(parseInt(s.eroLevel || 0), s.partner)}${plan ? '\n\nこの話は次の展開メモのとおりに書いてください（メモの出来事を順番どおりにすべて入れ、別の展開にしないこと）：\n' + plan : ''}`)}];
+${bote ? '' : multi ? cast.map(c => `体重（${c.name}）: XX.Xkg\n`).join('') : '体重: XX.Xkg\n'}あらすじ: （この話の要約を150字以内で${multi ? '。ヒロインは名前で書く' : ''}）`;
+  const sys2 = onaka(system).replace('【文体】', `【おなかの呼び方】${ONAKA_RULE}\n【口調の統一】${multi ? VOICE_RULE_MULTI : VOICE_RULE}\n【相手の台詞】\n${partnerVoice(s)}\n【文体】`);
+  return [{role: 'system', content: sys2}, {role: 'user', content: onaka(`第${nextNo}話を書いてください。${bote ? `この話の終わりのおなかは${multi ? cast.map(c => `${c.name}が「${bellyName(bellyAt(c.s, c.count + 1))}」`).join('、') : `「${bellyName(bellyAt(s, nextNo))}」`}です。${boteCauseUser(s)}体重や太る描写、たくさん食べる場面は書かないでください。` : multi ? `ヒロインは${cast.map(c => c.name).join('・')}の${cast.length}人です。この話の中で、体重を${cast.map(c => `${c.name}は${num(c.cur)}kgから${num(goalWeight(c.s, c.cur))}kg`).join('、')}にしてください。` : `現在の体重は${cur}kgで、この話の終わりには${num(goalWeight(s, cur))}kgにしてください。`}${eroUser(parseInt(s.eroLevel || 0), s.partner)}${plan ? '\n\nこの話は次の展開メモのとおりに書いてください（メモの出来事を順番どおりにすべて入れ、別の展開にしないこと）：\n' + plan : ''}`)}];
 }
 const CONTINUE_PROMPT = '出力が途中で切れました。直前の文の続きから、前の文章をくり返さずにそのまま書き続けてください。本文を書き終えたら、最後に区切り線と管理情報（体重・あらすじ）を付けてください。';
 
@@ -639,7 +732,9 @@ class ThinkFilter {
 }
 const SEP_CHARS = new Set('-ー―—─‐ 　\t*＊');
 const META_HEADS = ['体重', 'あらすじ'];
-const META_RE = /^(体重|あらすじ)\s*[:：]/;
+const META_KEY = '(?:体重(?:\\s*[（(][^（）()\\n]{1,30}[）)])?|あらすじ)\\s*[:：]';   // 「体重（名前）:」は複数ヒロインのとき
+const META_RE = new RegExp('^' + META_KEY), META_ANY = new RegExp(META_KEY), META_TAIL = new RegExp('\\n\\s*' + META_KEY + '[^\\n]*\\n?(?:(?!\\n\\n)[\\s\\S])*$');
+const META_NAME_RE = /^[（(][^（）()\n]{0,30}(?:[）)]\s*(?:[:：].*)?)?$/;
 const isSep = t => [...t].every(c => SEP_CHARS.has(c));
 class MetaHider {
   constructor() { this.line = ''; this.shown = false; this.pending = ''; this.meta = false; }
@@ -648,7 +743,7 @@ class MetaHider {
     if (!t || isSep(t)) return true;
     for (const h of META_HEADS) {
       if (h.startsWith(t)) return true;
-      if (t.startsWith(h)) { const rest = t.slice(h.length).trimStart(); return rest === '' || '：:'.includes(rest[0]); }
+      if (t.startsWith(h)) { const rest = t.slice(h.length).trimStart(); return rest === '' || '：:'.includes(rest[0]) || (h === '体重' && META_NAME_RE.test(rest)); }
     }
     return '（本文）'.startsWith(t);
   }
@@ -730,29 +825,44 @@ const JUNK_RE = /(^|[\u3000-\u303f\u3040-\u30ff\u4e00-\u9fff\uff01-\uff60\u2026\
 const dejunk = t => t.replace(JUNK_RE, '$1');
 function parseResult(raw, work) {
   const s = work.settings, chapters = work.chapters || [], cur = currentWeight(work);
-  const pace = Number(s.paceKg ?? 4), target = Number(s.targetWeight ?? cur + pace);
-  let text = raw.trim(), weight = null, summary = '', meta = '';
+  const cast = castOf(work, chapters.length + 1);
+  let bare = null, text = raw.trim(), weight = null, summary = '', meta = '';
   let m = null;
-  for (const mm of raw.matchAll(/\n\s*-{3,}\s*\n/g)) if (/(体重|あらすじ)\s*[:：]/.test(raw.slice(mm.index + mm[0].length))) m = mm;
+  for (const mm of raw.matchAll(/\n\s*-{3,}\s*\n/g)) if (META_ANY.test(raw.slice(mm.index + mm[0].length))) m = mm;
   if (m) { text = raw.slice(0, m.index).trim(); meta = raw.slice(m.index + m[0].length); }
   else {
-    const mm = raw.match(/\n\s*(?:体重|あらすじ)\s*[:：][^\n]*\n?(?:(?!\n\n)[\s\S])*$/);
+    const mm = raw.match(META_TAIL);
     if (mm) { meta = raw.slice(mm.index); text = raw.slice(0, mm.index).trim(); }
   }
   if (meta) {
     const wm = meta.match(/体重\s*[:：]\s*([0-9]+(?:\.[0-9]+)?)/); if (wm) weight = parseFloat(wm[1]);
+    if (cast.length > 1) {   // 名前なしの「体重:」は、その話の主役のものとして読む
+      bare = weight; weight = castWeight(meta, castLabel(s.heroineName));
+      if (weight === null && cast[0].id === 'main') weight = bare;
+    }
     const sm = meta.match(/あらすじ\s*[:：]\s*(.+)/); if (sm) summary = sm[1].trim().slice(0, 200);
   }
   text = text.replace(/^\s*（本文）\s*\n/, '');
-  if (weight === null) weight = cur + pace / 2;
-  weight = Math.max(cur, Math.min(weight, cur + pace * 1.15, target > cur ? target : weight));
+  weight = clampWeight(s, weight, cur);
+  const extra = {};
+  for (const c of cast) {
+    if (c.id === 'main') continue;
+    const e = extra[c.id] = {name: c.name, start: c.cur, end: c.cur};
+    if (isBote(s)) e.belly = bellyAt(c.s, c.count + 1);
+    else { const x = castWeight(meta, c.name); e.end = round1(clampWeight(c.s, x === null && c === cast[0] ? bare : x, c.cur)); }
+  }
+  const more = Object.keys(extra).length ? {extra} : {};
   if (!summary) summary = text.replace(/\s+/g, ' ').slice(0, 150);
-  if (isBote(s)) return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: cur, summary: onaka(dejunk(summary)), belly: bellyAt(s, chapters.length + 1)};
-  return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: round1(weight), summary: onaka(dejunk(summary)), gain: gainMark(s)};
+  if (isBote(s)) return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: cur, summary: onaka(dejunk(summary)), belly: bellyAt(s, chapters.length + 1), ...more};
+  return {no: chapters.length + 1, text: onaka(dejunk(text)), startWeight: cur, endWeight: round1(weight), summary: onaka(dejunk(summary)), gain: gainMark(s), ...more};
 }
 function relinkWeights(work) {
   let prev = Number(work.settings.initialWeight);
   (work.chapters || []).forEach((c, i) => { c.no = i + 1; c.startWeight = prev; prev = c.endWeight; });
+  for (const h of extrasOf(work.settings)) {
+    prev = fnum(h.initialWeight) || 48;
+    for (const c of work.chapters || []) { const e = (c.extra || {})[h.id]; if (e) { e.name = castLabel(h.name) || e.name || ''; e.start = prev; prev = e.end; } }
+  }
 }
 
 // ---------------------------------------------------------------- 生成
@@ -885,7 +995,7 @@ async function punctFix(text, cfg) {
 const commaCount = t => (t.match(/、/g) || []).length;
 const needsPunct = (settings, text) => settings.autoPunct !== false && commaCount(text) > 1.2 * Math.max(1, (text.match(/。/g) || []).length);
 function worksForClient() {
-  return getWorks().map(w => Object.assign(w, {stage: Object.assign(stageInfo(currentWeight(w), Number(w.settings.height || 158)), bodyStats(w.settings, currentWeight(w))), generating: GENERATING.has(w.id)}));
+  return getWorks().map(w => Object.assign(w, {stage: Object.assign(stageInfo(currentWeight(w), Number(w.settings.height || 158)), bodyStats(w.settings, currentWeight(w)), {others: Object.fromEntries(extrasOf(w.settings).map(h => { const x = extraWeight(w, h), hv = extraView(w.settings, h); return [h.id, Object.assign(stageInfo(x, Number(hv.height)), bodyStats(hv, x))]; }))}), generating: GENERATING.has(w.id)}));
 }
 async function route(method, path, body, signal) {
   let m;
@@ -930,7 +1040,7 @@ async function route(method, path, body, signal) {
       try { const w = findWork(getWorks(), wid), c = getConfig();
         if (c.base_url.includes('venice') && !c.api_key) return json({error: 'APIキーが未設定です。右上の「API設定」からVeniceのAPIキーを入れてください。'}, 400);
         if (body.redo && !(w.chapters || []).length) return json({error: '作り直す話がありません'}, 400);
-        if (!(Number(w.settings.age) >= 18)) return json({error: 'ヒロインの年齢は18歳以上にしてね'}, 400);
+        const ce = castError(w.settings); if (ce) return json({error: ce}, 400);
       } catch (e) { return json({error: e.message}, 400); }
       const enc = new TextEncoder();
       const stream = new ReadableStream({
@@ -968,6 +1078,7 @@ async function route(method, path, body, signal) {
       if ('text' in body) { if (String(body.text).trim() !== ch.text) delete ch.textBeforePunct; ch.text = String(body.text).trim(); }
       if ('summary' in body) ch.summary = String(body.summary).trim().slice(0, 300);
       if (body.endWeight !== undefined && body.endWeight !== null && body.endWeight !== '') ch.endWeight = round1(Number(body.endWeight));
+      for (const [k, x] of Object.entries(body.extra || {})) if ((ch.extra || {})[k] && x !== null && x !== '') ch.extra[k].end = round1(Number(x));
       relinkWeights(w); saveWorks(works); return json({ok: true});
     }
   }
@@ -1022,7 +1133,7 @@ window.NM = {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 // テスト用
-window.NM._test = {switchBlock, gainSince, dejunk, eroStyleBlock, roleBlock, gainBlock, hideBlock, bodyStats, onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
+window.NM._test = {castError, relinkWeights, switchBlock, gainSince, dejunk, eroStyleBlock, roleBlock, gainBlock, hideBlock, bodyStats, onaka, DEFAULT_FAVS, favPlayBlock, buildMessages, parseResult, MetaHider, ThinkFilter, repairBroken, stageInfo, tokenBudget, generate, route};
 })();
 
 </script>
@@ -1035,7 +1146,7 @@ async function load(){works=await api('/api/works');if(cur){cur=works.find(w=>w.
  // 裏で書いている作品があれば、できあがるまで5秒ごとに見に行く
  clearTimeout(poll);if(!busy&&works.some(w=>w.generating))poll=setTimeout(()=>load().then(loadBal),5000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&works.some(w=>w.generating))load()});
-function renderList(){$('works').innerHTML=works.map(w=>`<div class="w ${cur&&cur.id===w.id?'on':''}" onclick="select(${w.id})"><b>${esc(w.title)}</b><br><small>${w.chapters.length}話 / ${isBote(w)?'🤰 '+esc(bellyOf(w).name):curW(w)+'kg・'+esc(w.stage.name)}${w.generating?' ✍️執筆中':''}</small></div>`).join('')}
+function renderList(){$('works').innerHTML=works.map(w=>`<div class="w ${cur&&cur.id===w.id?'on':''}" onclick="select(${w.id})"><b>${esc(w.title)}</b><br><small>${w.chapters.length}話 / ${isBote(w)?'🤰 '+esc(bellyOf(w).name):curW(w)+'kg・'+esc(w.stage.name)}${exs(w).length?' 👭'+(exs(w).length+1)+'人':''}${w.generating?' ✍️執筆中':''}</small></div>`).join('')}
 const BELLY=["平ら", "ほんのり", "ふくらみ始め", "目立つおなか", "大きなボテ腹", "臨月のボテ腹"];
 function isBote(w){return (w.settings.mode||'')==='bote'}
 function bellyName(x){x=+x||0;const i=Math.floor(x+1e-6);return BELLY[i]+(x-i<0.05||i+1>=BELLY.length?'':`（${BELLY[i+1]}に近づく）`)}
@@ -1048,6 +1159,54 @@ function boteHtml(s){const opts=BELLY.map((n,i)=>[String(i),n]);
  `<label>最初のおなか</label>`+optHtml('f_boteStart',opts,String(s.boteStart??0))+`<label>目標のおなか</label>`+optHtml('f_boteTarget',opts,String(s.boteTarget??5))+
  `<label>目標まで何話かける？</label>`+optHtml('f_boteChapters',[1,2,3,4,5,6,7,8,10,12,15,20].map(n=>[String(n),n+'話']),String(s.boteChapters??5))+
  `<small class="favhint">例：最初「平ら」・目標「臨月のボテ腹」・5話 → 1話ごとに1段階ずつ大きくなります</small>`}
+// ---- ほかのヒロイン（最大3人）。cur.settings.heroines に入れ、体重は各話の extra に残る
+const HX_MAX=3,CAST_MODES=[["", "みんな一緒に登場（毎話、全員に見せ場）"], ["rotate", "話ごとに主役を交代（順番に主役・語り手）"], ["main", "メインのヒロイン中心（ほかは脇役）"]];
+const HX_REL=[["恋のライバル","相手を取り合う恋のライバル"],["みんな恋人","相手の恋人の一人で、ほかのヒロインとも仲良く分け合っている"],["親友","メインのヒロインの親友"],["同僚","メインのヒロインの職場の同僚"],["先輩","メインのヒロインの職場の先輩"],["ルームメイト","メインのヒロインと一緒に暮らすルームメイト"],["昔なじみ","相手の昔なじみ"],["メイド","メインのヒロインに仕えるメイド"],["旅の仲間","メインのヒロインと旅をする仲間"]];
+const HX_BOND=["一緒に丸くなっていく仲良し同士。お互いの変化を喜び合う。","相手を取り合うライバル同士。張り合ううちに、だんだん認め合っていく。","一人がもう一人に食べさせて、太らせたがる。","秘密を分け合う共犯者のような関係。"],HX_BOND_BOTE=["おなかが大きくなっていくのを、互いに喜び合う仲良し同士。","相手を取り合うライバル同士。張り合ううちに、だんだん認め合っていく。","秘密を分け合う共犯者のような関係。"];
+function exs(w){return (w.settings.heroines||[]).filter(h=>h&&h.id).slice(0,HX_MAX)}
+function exW(w,h){for(let i=w.chapters.length-1;i>=0;i--){const e=(w.chapters[i].extra||{})[h.id];if(e)return e.end}return h.initialWeight}
+function exBelly(w,h,no){const n=w.chapters.filter(c=>(no==null||c.no<=no)&&(c.extra||{})[h.id]).length;
+ return bellyOf({settings:{...w.settings,boteStart:h.boteStart,boteTarget:h.boteTarget??5},chapters:[]},n)}
+function hxFill(sel,id,add){const v=sel.value,el=$(id);sel.value='';if(!v)return;el.value=add&&el.value.trim()?el.value.trim()+v:v}
+function hxText(i,k,label,groups,add,ph){const h=exs(cur)[i],id=`f_hx${i}_${k}`;
+ return `<label>${label}</label><select onchange="hxFill(this,'${id}',${add})"><option value="">${add?'＋ 定番から足す…':'定番から選ぶ…'}</option>`+
+  groups.map(([g,xs])=>`<optgroup label="${esc(g)}">`+xs.map(x=>`<option value="${esc(x[1])}">${esc(x[0])}</option>`).join('')+`</optgroup>`).join('')+
+  `</select><textarea id="${id}" placeholder="${esc(ph)}">${esc(h[k]||'')}</textarea>`}
+function hxHtml(s){const list=exs(cur),bote=isBote(cur);
+ const card=(h,i)=>{const p=`hx${i}_`,n=(k,u)=>selHtml(p+k,numList(k).map(x=>[x,x+u]),h[k]),two=(a,b)=>`<div class="row"><div>${a}</div><div>${b}</div></div>`;
+  return `<div class="hx"><b>👭 ${esc(h.name||'（名前未設定）')}</b> <button class="sub mini" onclick="hxDel(${i})">🗑 外す</button>`+
+  `<label>キャラから一式</label><select onchange="hxChara(${i},this)"><option value="">🎮 原神キャラから入れる…</option>`+CHARA.map((x,j)=>`<option value="${j}">${esc(x[0])}</option>`).join('')+`</select>`+
+  `<label>名前</label><select onchange="hxFill(this,'f_${p}name',false)"><option value="">一覧から選ぶ…</option>`+nameOpts().map(([g,ns])=>`<optgroup label="${esc(g)}">`+ns.map(x=>`<option>${esc(x)}</option>`).join('')+`</optgroup>`).join('')+`</select><input id="f_${p}name" maxlength="20" value="${esc(h.name||'')}" placeholder="名前（手入力もできます）">`+
+  two(`<label>年齢</label>`+n('age','歳'),`<label>身長</label>`+n('height','cm'))+
+  hxText(i,'personality','性格',pickGroups('personality'),true,'例：おっとりした食いしん坊')+
+  hxText(i,'speechStyle','口調',pickGroups('speechStyle'),false,'例：一人称は「わたし」。語尾は「〜だよぉ」')+
+  hxText(i,'relation','立場・関係',[['定番',HX_REL]],false,'例：メインのヒロインの親友。相手とは職場の知り合い')+
+  `<label>攻め・受け</label>`+optHtml('f_'+p+'herRole',HER_ROLES,h.herRole)+
+  (bote?two(`<label>最初のおなか</label>`+selHtml(p+'boteStart',BELLY.map((x,j)=>[j,x]),h.boteStart??0),`<label>目標のおなか</label>`+selHtml(p+'boteTarget',BELLY.map((x,j)=>[j,x]),h.boteTarget??5))
+   :two(`<label>初期体重</label>`+n('initialWeight','kg'),`<label>目標体重</label>`+n('targetWeight','kg'))+two(`<label>1話の増加ペース</label>`+n('paceKg','kg'),`<label>初期の体脂肪率</label>`+selHtml(p+'bodyFat',[['','推定にまかせる']].concat(numList('bodyFat').map(x=>[x,x+'%'])),h.bodyFat||'')))+
+  `<label>登場する話</label>`+selHtml(p+'from',Array.from({length:Math.max(20,cur.chapters.length+10)},(_,j)=>[j+1,j?`第${j+1}話から`:'最初から']),h.from||1)+`</div>`};
+ return `<div class="plan" style="margin:10px 0" id="hxbox"><b>👭 ほかのヒロイン</b><small class="favhint">　上の設定が「メイン」。あと${HX_MAX}人まで足せます</small>`+
+  (list.length?`<label>登場のさせ方</label>`+optHtml('f_castMode',CAST_MODES,s.castMode)+`<label>ヒロイン同士の関係</label><select onchange="hxFill(this,'f_heroineRelations',false)"><option value="">定番から選ぶ…</option>`+(bote?HX_BOND_BOTE:HX_BOND).map(x=>`<option>${esc(x)}</option>`).join('')+`</select><textarea id="f_heroineRelations" style="min-height:3.2em" placeholder="空ならおまかせ">${esc(s.heroineRelations||'')}</textarea>`:'')+
+  list.map(card).join('')+(list.length<HX_MAX?`<p><button class="sub" onclick="hxAdd()">＋ ヒロインを足す</button></p>`:'')+
+  tip('体重・体型・おなかは一人ずつ別に計算し、書き終わるたびに全員分が進みます（脇役の話でも進みます）。太らせ方・心境変化・相手・世界観は全員共通です。人数が多いほど一人あたりの描写が短くなるので、「1話の目標字数」を多めにするのがおすすめです。')+`</div>`}
+function hxCollect(s){s.heroines=exs(cur).map((h,i)=>{const o={...h};
+  ['name','personality','speechStyle','relation','herRole'].forEach(k=>{const el=$(`f_hx${i}_${k}`);if(el)o[k]=el.value.trim()});
+  ['age','height','initialWeight','targetWeight','paceKg','bodyFat','boteStart','boteTarget','from'].forEach(k=>{const el=$(`f_hx${i}_${k}`);if(el)o[k]=el.value===''?'':+el.value});return o});
+ if($('f_castMode'))s.castMode=$('f_castMode').value;if($('f_heroineRelations'))s.heroineRelations=$('f_heroineRelations').value.trim();
+ if(!s.heroines.length)delete s.heroines}
+function hxAdd(){const s=cur.settings=collect(),l=s.heroines||[];if(l.length>=HX_MAX)return;
+ l.push({id:'h'+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36),name:'',age:24,height:158,personality:'',speechStyle:'',relation:'',herRole:'',initialWeight:50,bodyFat:'',targetWeight:+s.targetWeight||100,paceKg:+s.paceKg||4,boteStart:0,boteTarget:s.boteTarget??5,from:cur.chapters.length+1});
+ s.heroines=l;renderEdit();const el=document.querySelectorAll('.hx');el[el.length-1].scrollIntoView({behavior:'smooth',block:'start'})}
+function hxDel(i){const s=collect(),h=s.heroines[i];if(!confirm(`${h.name||'このヒロイン'}を外しますか？（「設定を保存」を押すまでは確定しません。書いた話はそのまま残ります）`))return;
+ s.heroines.splice(i,1);if(!s.heroines.length)delete s.heroines;cur.settings=s;renderEdit()}
+function hxChara(i,sel){const x=CHARA[+sel.value];if(sel.value===''||!x)return;const s=collect(),d=x[1],h=s.heroines[i];h.name=d.heroineName||h.name;
+ ['age','height','personality','speechStyle','initialWeight','targetWeight','paceKg','herRole'].forEach(k=>{if(d[k]!=null&&d[k]!=='')h[k]=d[k]});cur.settings=s;renderEdit()}
+function hxErr(s){const names=[String(s.heroineName||'').trim()];for(const h of s.heroines||[]){if(!h.name)return '「ほかのヒロイン」の名前が空だよ。名前を入れてね';if(names.includes(h.name))return `名前「${h.name}」が重なっているよ。別の名前にしてね`;names.push(h.name)}return ''}
+function othersHtml(){const st=(cur.stage||{}).others||{},bote=isBote(cur);return exs(cur).map(h=>{const nm=esc(h.name||'（名前未設定）'),late=(h.from||1)>cur.chapters.length+1?`（第${h.from}話から）`:'';
+  if(bote){const b=exBelly(cur,h);return `<div class="others">👭 ${nm}：<b>${esc(b.name)}</b> → 目標「${esc(b.target)}」${late}</div>`}
+  const x=st[h.id];return `<div class="others">👭 ${nm}：<b>${exW(cur,h)}kg</b> → 目標 ${h.targetWeight}kg${x?`・${esc(x.name)}`+(x.fat?` <small>体脂肪率 約${x.fat}%・ウエスト約${x.waist}cm</small>`:''):''}${late}</div>`}).join('')}
+function chOthers(c){return Object.entries(c.extra||{}).map(([id,e])=>{const h=exs(cur).find(x=>x.id===id);
+  return `<br>👭 ${esc(e.name)}：`+(isBote(cur)?`<b>${esc(h?exBelly(cur,h,c.no).name:bellyName(e.belly))}</b>`:`${e.start} → <b>${e.end}kg</b>（+${(e.end-e.start).toFixed(1)}）`)}).join('')}
 function curW(w){return w.chapters.length?w.chapters[w.chapters.length-1].endWeight:w.settings.initialWeight}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function select(id){if(busy)return;cur=works.find(w=>w.id===id);editing=null;sugg={};readNo=null;document.body.classList.remove('focus');tab=cur.chapters.length?'story':'base';renderList();renderEdit()}
@@ -1193,7 +1352,7 @@ function ideaUse(i){const x=ideaRes[i];if(!x)return;const d={};
 // ---- 今の設定に合う候補をAIに提案してもらう（シチュエーションなど）
 const SUGG={situations:'シチュエーション（具体的な場面。短い句）',storyline:'物語の筋（1〜2文）',sensualNotes:'官能の味付け（短い句）'};
 async function suggest(k,btn){const s=collect(),bote=(s.mode||'')==='bote';btn.disabled=true;const old=btn.textContent;btn.textContent='考え中…';
- const info=[['作品の種類',bote?'ボテ腹（おなかだけ大きくなる）':'太っていく'],['世界観',s.world],['物語の筋',s.storyline],['ヒロイン',(s.heroineName||'')+' '+s.personality],['相手',s.partner],[bote?'ボテ腹になる理由':'太らせ方',bote?s.boteCause:s.method],['心境変化',s.mindset],['今選んでいる'+F.find(f=>f[0]===k)[1],pickText(k)]].filter(x=>String(x[1]||'').trim()).map(x=>x[0]+'：'+x[1]).join('\n');
+ const info=[['作品の種類',bote?'ボテ腹（おなかだけ大きくなる）':'太っていく'],['世界観',s.world],['物語の筋',s.storyline],['ヒロイン',(s.heroineName||'')+' '+s.personality],['ほかのヒロイン',(s.heroines||[]).map(h=>[h.name,h.personality,h.relation].filter(Boolean).join(' ')).join('／')],['相手',s.partner],[bote?'ボテ腹になる理由':'太らせ方',bote?s.boteCause:s.method],['心境変化',s.mindset],['今選んでいる'+F.find(f=>f[0]===k)[1],pickText(k)]].filter(x=>String(x[1]||'').trim()).map(x=>x[0]+'：'+x[1]).join('\n');
  try{const d=await api('/api/ask','POST',{messages:[{role:'system',content:`あなたは肥満化・ボテ腹フェチ向け官能小説の企画担当です。登場人物はすべて成人。下の設定に合う「${SUGG[k]}」の候補を8個、日本語で出します。今選んでいるものとかぶらない、その世界・二人ならではの具体的な案にする。出力はJSON：[{"name":"ボタンに出す短い名前（10字以内）","text":"設定に入る文"}] の配列だけ。`},{role:'user',content:info||'（まだ設定が少ないので、幅広く）'}],max_tokens:2000,temperature:0.95});
   const arr=jsonPart(d.text,'[',']').map(x=>typeof x==='string'?[x.slice(0,12),x]:[String(x.name||x.text||'').slice(0,14),String(x.text||x.name||'')]).filter(x=>x[1].trim());
   cur.settings=s;sugg[k]=arr.concat((sugg[k]||[]).filter(x=>!arr.some(y=>y[1]===x[1]))).slice(0,16);renderEdit();
@@ -1324,12 +1483,12 @@ function bodyHtml(text){return String(text).replace(/\r/g,'').replace(/\*\*(.+?)
 function chapterHtml(c,last){
  if(editing===c.no)return `<div class="ch" id="ch${c.no}"><h3>第${c.no}話を手直し</h3>
  <textarea class="body" id="e_text">${esc(c.text)}</textarea>
-${isBote(cur)?'':`<div class="row"><div><label>この話の終わりの体重kg</label><input id="e_w" type="number" step="0.1" value="${c.endWeight}"></div></div>`}
+${isBote(cur)?'':`<div class="row"><div><label>この話の終わりの体重kg</label><input id="e_w" type="number" step="0.1" value="${c.endWeight}"></div>${Object.entries(c.extra||{}).map(([id,e])=>`<div><label>${esc(e.name)}の体重kg</label><input class="e_xw" data-id="${esc(id)}" type="number" step="0.1" value="${e.end}"></div>`).join('')}</div>`}
  <label>あらすじ（次の話に渡される）</label><textarea id="e_sum">${esc(c.summary)}</textarea>
  <p><button onclick="saveCh(${c.no})">保存</button> <button class="sub" onclick="editing=null;renderEdit()">やめる</button></p></div>`;
  const [title,body]=splitTitle(c.text);
  return `<article class="ch rd" id="ch${c.no}"><div class="rdhead"><div class="rdno">第${c.no}話</div>${title?`<h2>${esc(title)}</h2>`:''}
- <div class="rdmeta">${isBote(cur)?`🤰 おなか：<b>${esc(bellyOf(cur,c.no).name)}</b>`:`${c.startWeight} → <b>${c.endWeight}kg</b>（+${(c.endWeight-c.startWeight).toFixed(1)}）`}・${c.text.length.toLocaleString()}字</div></div>
+ <div class="rdmeta">${isBote(cur)?`🤰 おなか：<b>${esc(bellyOf(cur,c.no).name)}</b>`:`${c.extra?esc(cur.settings.heroineName)+'：':''}${c.startWeight} → <b>${c.endWeight}kg</b>（+${(c.endWeight-c.startWeight).toFixed(1)}）`}・${c.text.length.toLocaleString()}字${chOthers(c)}</div></div>
  <details class="sum"><summary>あらすじ</summary>${esc(c.summary)}${c.plan?`<div class="planused">📝 展開メモ：${esc(c.plan)}</div>`:''}</details>
  <div class="txt">${bodyHtml(body)}</div>
  <div class="chtools"><button class="sub mini" onclick="editCh(${c.no})">✏️ 手直し</button>`+(last?`<button class="sub mini" onclick="gen(true)">🔄 作り直す</button>`:'')+
@@ -1373,9 +1532,9 @@ const pane=(k,html)=>`<div class="pane" data-t="${k}" ${tab===k?'':'style="displ
 const PICKHINT=`<small class="favhint">ボタンを押すと選ぶ・もう一度押すと外す。下の灰色の欄が実際に使われる文です。</small>`;
 const bote=isBote(cur),bl=bellyOf(cur);
 $('edit').innerHTML=(bote?`<div class="bar"><i style="width:${bl.pct}%"></i></div><small>🤰 いまのおなか：<b>${esc(bl.name)}</b> → 目標「${esc(bl.target)}」（${bl.pct}%）</small>`
- :`<div class="bar"><i style="width:${pct}%"></i></div><small>現在 ${curW(cur)}kg → 目標 ${s.targetWeight}kg（${pct.toFixed(0)}%）</small>${stageHtml(cur)}`)+
+ :`<div class="bar"><i style="width:${pct}%"></i></div><small>現在 ${curW(cur)}kg → 目標 ${s.targetWeight}kg（${pct.toFixed(0)}%）</small>${stageHtml(cur)}`)+othersHtml()+
 `<div class="tabs">`+TABS.map(([k,l])=>[k,k==='body'&&bote?'🤰 おなか':l]).map(([k,l])=>`<button class="${tab===k?'on':''}" data-t="${k}" onclick="setTab('${k}')">${l}</button>`).join('')+`</div>`+
-pane('story',`<div class="who">${esc(s.heroineName||'（ヒロイン未設定）')}・${esc(s.age)}歳・${esc(s.height)}cm ／ ${bote?'🤰 ボテ腹モード':'1話 +'+esc(s.paceKg)+'kg'}・約${esc(s.charsTarget)}字 ／ エロ度${esc(s.eroLevel)}</div>
+pane('story',`<div class="who">${esc(s.heroineName||'（ヒロイン未設定）')}・${esc(s.age)}歳・${esc(s.height)}cm ／ ${bote?'🤰 ボテ腹モード':'1話 +'+esc(s.paceKg)+'kg'}・約${esc(s.charsTarget)}字${exs(cur).length?' ／ 👭 '+exs(cur).map(h=>esc(h.name||'？')).join('・'):''} ／ エロ度${esc(s.eroLevel)}</div>
 ${planHtml()}
 <p class="acts"><button onclick="gen(false)" id="genbtn" ${cur.generating?'disabled':''}>次の話を生成</button> <button class="stop" id="stopbtn" style="display:none" onclick="stopGen()">止める</button>${cur.chapters.length?' <button class="sub" id="punctbtn" onclick="punctAll()">✨ 読点をまとめて整える</button>':''}</p>
 <div id="prog" ${cur.generating?'style="display:block"':''}><span id="progmsg">${cur.generating?'✍️ 裏で書いてるよ…できたらここに出るね':'生成中…'}</span><span id="sec"></span></div>
@@ -1383,7 +1542,7 @@ ${planHtml()}
 <div id="reader">${readerHtml()}</div>`)+
 pane('base',ideaHtml()+storyHtml()+charaHtml()+modeHtml(s)+TAB_FIELDS.base.map(fieldHtml).join('')+
  `<details class="manage"><summary>🗂 作品の管理</summary><p class="acts"><button class="sub" onclick="yui()">結衣プリセット</button> <button class="stop" onclick="delWork()">作品を削除</button></p></details>`)+
-pane('chara',PICKHINT+TAB_FIELDS.chara.map(fieldHtml).join('')+roleHtml(s))+
+pane('chara',PICKHINT+TAB_FIELDS.chara.map(fieldHtml).join('')+roleHtml(s)+hxHtml(s))+
 pane('body',bote?boteHtml(s)+fieldHtml('focusParts'):PICKHINT+TAB_FIELDS.body.map(fieldHtml).join('')+gainHtml(s))+
 pane('plot',PICKHINT+TAB_FIELDS.plot.map(fieldHtml).join('')+
 `<div class="sec">✍️ 文章</div><label>文体</label><select id="f_narrationStyle"><option value="heroine" ${s.narrationStyle==='heroine'?'selected':''}>ヒロイン一人称（朗読向け）</option><option value="standard" ${s.narrationStyle==='standard'?'selected':''}>三人称</option></select>`+fieldHtml('charsTarget')+
@@ -1393,8 +1552,8 @@ pane('ero',`<label>エロ度 (0-5): <span id="erov">${s.eroLevel}</span></label>
 `<label><input type="checkbox" id="f_ohoVoice" ${s.ohoVoice?'checked':''} style="width:auto"> おほ声あり</label>`+fieldHtml('sensualNotes')+
 `<div class="sec">💕 好きなプレイ</div>`+favPaneHtml(s))+
 `<div class="savebar" id="savebar" ${tab==='story'?'style="display:none"':''}><button onclick="saveWork()">💾 設定を保存</button><button class="sub" onclick="pickRandom()">🎲 空いてる欄をおまかせ</button></div>`}
-function collect(){const s={...cur.settings};F.forEach(([k])=>{if(PICK[k])s[k]=pickText(k);else if($('f_'+k))s[k]=$('f_'+k).value});s.picks=JSON.parse(JSON.stringify(pk));s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.autoPunct=$('f_autoPunct').checked;s.narrationStyle=$('f_narrationStyle').value;if($('f_mode'))s.mode=$('f_mode').value;s.playMode=$('f_playMode').value;['herRole','partnerRole','affection','gainCause','hideMode','eroStyle','boteCause'].forEach(k=>{if($('f_'+k))s[k]=$('f_'+k).value});['boteStart','boteTarget','boteChapters'].forEach(k=>{if($('f_'+k))s[k]=+$('f_'+k).value});NUMS.forEach(k=>{if(k==='bodyFat'&&s[k]==='')return;s[k]=+s[k]});cur.title=s.title;return s}
-async function saveWork(){cur.settings=collect();await api('/api/works','POST',{id:cur.id,title:cur.title,settings:cur.settings});await load();alert('保存しました')}
+function collect(){const s={...cur.settings};F.forEach(([k])=>{if(PICK[k])s[k]=pickText(k);else if($('f_'+k))s[k]=$('f_'+k).value});s.picks=JSON.parse(JSON.stringify(pk));s.eroLevel=+$('f_eroLevel').value;s.ohoVoice=$('f_ohoVoice').checked;s.autoPunct=$('f_autoPunct').checked;s.narrationStyle=$('f_narrationStyle').value;if($('f_mode'))s.mode=$('f_mode').value;s.playMode=$('f_playMode').value;['herRole','partnerRole','affection','gainCause','hideMode','eroStyle','boteCause'].forEach(k=>{if($('f_'+k))s[k]=$('f_'+k).value});['boteStart','boteTarget','boteChapters'].forEach(k=>{if($('f_'+k))s[k]=+$('f_'+k).value});NUMS.forEach(k=>{if(k==='bodyFat'&&s[k]==='')return;s[k]=+s[k]});hxCollect(s);cur.title=s.title;return s}
+async function saveWork(){cur.settings=collect();const er=hxErr(cur.settings);if(er){alert(er);setTab('chara');return}await api('/api/works','POST',{id:cur.id,title:cur.title,settings:cur.settings});await load();alert('保存しました')}
 async function newWork(){const w=await api('/api/works','POST',{title:'新しい作品',settings:{heroineName:'',age:24,height:158,personality:'',speechStyle:'',partner:'',partnerSpeech:'',world:'',storyline:'',initialWeight:48.2,targetWeight:100,paceKg:4,charsTarget:3000,method:'',focusParts:'',mindset:'',situations:'',sensualNotes:'',ngItems:'',eroLevel:4,ohoVoice:true,autoPunct:true,narrationStyle:'heroine',playMode:'mix',herRole:'sweet',partnerRole:'shy',affection:'deep',eroStyle:'eroge'},chapters:[]});cur=null;await load();select(w.id)}
 function yui(){cur.settings=collect();Object.assign(cur.settings,{title:'彼女の丸くなる理由',heroineName:'結衣',age:24,height:158,initialWeight:48.2,targetWeight:100,paceKg:4,eroLevel:4,ohoVoice:true,narrationStyle:'heroine'});cur.title='彼女の丸くなる理由';renderEdit()}
 async function delWork(){if(!confirm('作品を削除しますか？'))return;await api('/api/works/'+cur.id,'DELETE');cur=null;await load();$('edit').innerHTML='<p>削除しました</p>'}
@@ -1419,7 +1578,7 @@ async function delCh(no){if(!confirm('この話を削除しますか？'))return
 function exp1(no){NM.exportChapter(cur.id,no)}
 async function restoreBk(inp){const f=inp.files[0];inp.value='';if(!f)return;try{const n=await NM.restore(f);$('bk').close();await load();alert(n+'作品を読み込みました')}catch(e){alert('読み込めませんでした: '+e.message)}}
 function editCh(no){if(busy)return;editing=no;setRead(no);tab='story';renderEdit();$('ch'+no).scrollIntoView({behavior:'smooth'})}
-async function saveCh(no){try{await api(`/api/works/${cur.id}/chapters/${no}`,'POST',{text:$('e_text').value,summary:$('e_sum').value,endWeight:$('e_w')?+$('e_w').value:''});editing=null;await load()}catch(e){alert('保存に失敗: '+e.message)}}
+async function saveCh(no){try{await api(`/api/works/${cur.id}/chapters/${no}`,'POST',{text:$('e_text').value,summary:$('e_sum').value,endWeight:$('e_w')?+$('e_w').value:'',extra:Object.fromEntries([...document.querySelectorAll('.e_xw')].map(x=>[x.dataset.id,x.value]))});editing=null;await load()}catch(e){alert('保存に失敗: '+e.message)}}
 async function stopGen(){try{await api(`/api/works/${cur.id}/stop`,'POST')}catch(e){}if(aborter)aborter.abort()}
 let timer=null;
 // ---- 次の話の展開メモ（任意）。この端末に下書きとして覚え、書き終わったら空にする
